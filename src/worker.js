@@ -10,7 +10,10 @@ self.addEventListener('fetch', event => {
   // here or serve a complete cached response to a Range request.
   if (request.method !== 'GET' || url.origin !== location.origin || request.headers.has('X-Lake-Asset') || request.headers.has('Range')) return
   const page = request.mode === 'navigate' && url.pathname === '/'
-  const current = assets.has(url.pathname + url.search)
+  // Older tabs can still request hashed scene files directly. Keep those
+  // cacheable without shipping thousands of scene URLs with the map.
+  const current = assets.has(url.pathname + url.search) ||
+    (!url.search && /^\/(?:views|visitors|mips|lod|ktx)\/[a-f0-9]{20}\.[a-z0-9]+$/.test(url.pathname))
   if (!page && !current && !url.pathname.startsWith('/assets/') && !url.searchParams.has('v')) return
   let stored
   const result = (async () => {

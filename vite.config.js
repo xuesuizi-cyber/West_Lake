@@ -19,7 +19,7 @@ export default defineConfig({
     name:'west-lake-offline',
     writeBundle(){
       copyFileSync('art/shore.json','dist/shore.json')
-      const assets = [...Object.values(art), ...['assets',...streamed].flatMap(dir=>readdirSync(`dist/${dir}`).map(f=>`/${dir}/${f}`))]
+      const assets = [...Object.values(art), ...readdirSync('dist/assets').map(f=>`/assets/${f}`)]
       writeFileSync('dist/sw.js',`const assets=new Set(${JSON.stringify(assets)})\n`+readFileSync('src/worker.js','utf8'))
     },
     apply:'build'

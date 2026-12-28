@@ -14,7 +14,8 @@
 #preferences svg,#telemetry svg,#recovery svg{width:19px;height:19px}
 #recovery{display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;justify-content:center;color:#f7e4b8}
 #stage:has(#recovery:not([hidden])) .load-meter>div{display:block;font-size:18px;line-height:1.45}
-#telemetry{position:fixed;z-index:4;left:var(--pad);top:max(78px,11vh);padding:13px 18px 4px;width:min(380px,100vw - 2 * var(--pad));max-height:65dvh;overflow:auto}
+#telemetry{position:fixed;z-index:4;right:var(--pad);top:max(78px,11vh);padding:13px 18px 4px;width:min(380px,100vw - 2 * var(--pad));max-height:65dvh;overflow:auto}
+#preferences:popover-open~#telemetry{visibility:hidden}
 #telemetry pre{font:13px/1.56 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;user-select:text}
 #hideStats{float:right;min-width:36px}
 #album{position:absolute;inset:0;background:#081919;z-index:1}

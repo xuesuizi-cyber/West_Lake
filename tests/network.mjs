@@ -185,6 +185,33 @@ test('LOD streams replace only mesh data; root URLs, motion data, refinement and
   assert.equal(await (await resources.read('/higher', 1)).text(), 'x')
 })
 
+test('desktop overlaps a slow sky with mesh data, without duplicate GETs or counting bytes twice', async t => {
+  install(t, '__art__', {'sky.hdr':'/sky','ripples.webp':'/water'})
+  install(t, '__sizes__', {'sky.hdr':1,'ripples.webp':1})
+  const view = {sky:'sky.hdr',cloth:{},files:{}}
+  const lod = {files:{'a.bin':1,'b.bin':1,'c.bin':1}}
+  const requests = [], progress = []
+  let finishSky
+  const sky = new Promise(resolve => { finishSky = resolve })
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url)
+    if (url === '/sky') await sky
+    return new Response('x')
+  })
+  const load = fetchAssets(view, false, signal(), n => progress.push(n), {}, {lod,concurrency:5})
+  await new Promise(resolve => setImmediate(resolve))
+  const early = requests.slice()
+  finishSky()
+  const resources = await load
+  t.after(resources.release)
+  assert.ok(early.includes('/sky') && early.includes('/lod/a.bin'))
+  assert.ok(!early.includes('/lod/b.bin'))
+  for (const name of ['b','a','c']) {
+    assert.equal(new TextDecoder().decode(await resources.getChunk(`/lod/${name}.bin`)), 'x')
+  }
+  assert.equal(requests.length, 5)
+  assert.equal(progress.at(-1), 5)
+})
 test('worker bypasses range and page-managed requests, and storage denial still uses a single GET', async () => {
   const handlers = {}, self = {addEventListener(name, handler) { handlers[name] = handler }}
   let requests = 0

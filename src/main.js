@@ -254,7 +254,11 @@ function received(loaded,total,step='network',extra={}){
   const next=step==='network'&&loaded===total?'decode':step
   if(phase!==next){
     phase=next
-    if(next in stages||next==='decode')mode='render'
+    if(next in stages||next==='decode'){
+      mode='render'
+      stats.downloadMs??=performance.now()-started
+      stats.initialBytes??=stats.networkBytes
+    }
     loadingText()
   }
   const fraction=stages[next]??Math.min(1,loaded/Math.max(1,total))*.85
@@ -278,12 +282,13 @@ function showStats(){
     `Targets ≈ ${mb(s.targetBytes)} MiB`)
   if(geo)rows.push(`LOD ${geo.resident}/${geo.pages}   ${mb(geo.bytes)} MiB   Pending ${geo.queued}`)
   if(s.detail)rows.push(`Mip +${mb(s.detail.bytes)} MiB   KTX2 ${s.detail.compressed}   Sky ${s.detail.skyWidth}px`)
-  if(s.networkBytes)rows.push(`Transfer avg ${(s.networkBytes/1048576/Math.max(.001,(performance.now()-started)/1000)).toFixed(1)} MiB/s`)
+  const bytes=s.initialBytes??s.networkBytes
+  if(bytes)rows.push(`Initial load ${(bytes/1048576/Math.max(.001,(s.downloadMs??(performance.now()-started))/1000)).toFixed(1)} MiB/s`)
   if(current)rows.push(`Network ${mb(s.networkBytes)} MiB   Retries ${s.retries||0}`,
     `Cache ${mb(s.cacheBytes)} MiB   Hits ${s.hits||0}`,`Resumed ${mb(s.resumedBytes)} MiB   Evicted ${s.evictions||0}`,
     `First frame ${s.firstFrame?Math.round(s.firstFrame)+' ms':'–'}`)
   if(failure)rows.push(`${failure.stage} · ${failure.code} ${failure.status||''}`,failure.file)
-  $('#telemetry pre').textContent=rows.join('\\n')
+  $('#telemetry pre').textContent=rows.join('\n')
 }
 function go(i){location.hash=stories[(i+stories.length)%stories.length].id}
 function stopTour(){clearTimeout(timer);touring=false}

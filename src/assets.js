@@ -75,14 +75,22 @@ export async function fetchAssets(view, night, signal, report, ladders, options 
   let pressure = 0, successes = 0
   function lanes() { return Math.max(1, parallelism(options) - pressure) }
   async function bootstrap() {
-    let index = 0, active = 0, bytes = 0
+    let index = 0, active = 0, bytes = 0, meshBytes = 0
     return new Promise((resolve, reject) => {
+      // Overlap the first mesh with texture requests on desktop. Count it
+      // against both caps, but don't delay parsing if the mesh is still in flight.
+      prefetch(1)
+      for (const [url, request] of pending) {
+        meshBytes = chunks.get(url)
+        request.then(() => { meshBytes = 0; schedule() })
+      }
       function schedule() {
+        if (loading.signal.aborted) return reject(loading.signal.reason)
         if (index === queue.length && !active) return resolve()
         const limit = lanes()
-        while (index < queue.length && active < limit) {
+        while (index < queue.length && active + Number(meshBytes > 0) < limit) {
           const { logical, url, size } = queue[index]
-          if (active && bytes + size > limit * 6 * 1024 * 1024) break
+          if ((active || meshBytes) && bytes + meshBytes + size > limit * 6 * 1024 * 1024) break
           index++
           active++
           bytes += size
@@ -107,18 +115,19 @@ export async function fetchAssets(view, night, signal, report, ladders, options 
     })
   }
 
-  // meshStreams requests physical buffers in parser dependency order. Keep
-  // at most one verified buffer ahead of the decoder. Defer speculative
-  // failures until the parser needs them.
-  function prefetch() {
-    if (pending.size || lanes() < 4 || options.handheld) return
+  // The generated manifest follows glTF buffer order. Hold at most 16 MiB
+  // ahead of the decoder, and never let a speculative failure go unhandled.
+  function prefetch(limit = lanes() >= 5 ? 2 : 1) {
+    if (pending.size >= limit || lanes() < 4 || options.handheld) return
+    let available = 16 * 1024 * 1024
+    for (const url of pending.keys()) available -= chunks.get(url)
     for (const [url, size] of chunks) {
       if (measured.has(url)) continue
-      if (size <= 16 * 1024 * 1024) {
-        measured.add(url)
-        pending.set(url, initial(url, size).then(bytes => ({ bytes }), error => ({ error })))
-      }
-      break
+      if (size > available) break
+      available -= size
+      measured.add(url)
+      pending.set(url, initial(url, size).then(bytes => ({ bytes }), error => ({ error })))
+      if (pending.size >= limit) break
     }
   }
   async function getChunk(url) {
