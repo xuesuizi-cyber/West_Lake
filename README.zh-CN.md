@@ -1,9 +1,10 @@
 <p align="center">
-  <img src="previews/west-lake.jpg" width="100%" alt="西湖四季 · West Lake — 中国杭州">
+  <a href="https://westlake.xuesuizi.top/"><img src="previews/west-lake.jpg" width="100%" alt="进入西湖四季 · West Lake — 中国杭州"></a>
 </p>
 
 <p align="center">
-  <strong>从一卷山水走进杭州西湖，中英双语漫游八景。</strong><br>
+  <strong><a href="https://westlake.xuesuizi.top/">展开画卷，在线游西湖</a></strong><br>
+  从春晓到残雪，中英双语漫游八景。<br>
   <a href="README.md">English</a> &nbsp; · &nbsp;
   <a href="#本地运行">本地运行</a> &nbsp; · &nbsp;
   <a href="#按需下载资源">下载资源</a> &nbsp; · &nbsp;
@@ -32,14 +33,14 @@
 
 | 时节 | 景名 | 英文名 |
 | --- | --- | --- |
-| 春 | 苏堤春晓 | Su Causeway in the Morning of Spring |
-| | 柳浪闻莺 | Orioles Singing in the Willows |
-| 夏 | 曲院风荷 | Breeze-ruffled Lotus at Winding Garden |
-| | 三潭印月 | Three Pools Mirroring the Moon |
-| 秋 | 雷峰夕照 | Leifeng Pagoda in Evening Glow |
-| | 南屏晚钟 | Evening Bell Ringing at Nanping Hill |
-| | 平湖秋月 | Autumn Moon Over the Calm Lake |
-| 冬 | 断桥残雪 | Lingering Snow on Broken Bridge |
+| 春 | [苏堤春晓](https://westlake.xuesuizi.top/#su) | Su Causeway in the Morning of Spring |
+| | [柳浪闻莺](https://westlake.xuesuizi.top/#willow) | Orioles Singing in the Willows |
+| 夏 | [曲院风荷](https://westlake.xuesuizi.top/#lotus) | Breeze-ruffled Lotus at Winding Garden |
+| | [三潭印月](https://westlake.xuesuizi.top/#pools) | Three Pools Mirroring the Moon |
+| 秋 | [雷峰夕照](https://westlake.xuesuizi.top/#leifeng) | Leifeng Pagoda in Evening Glow |
+| | [南屏晚钟](https://westlake.xuesuizi.top/#nanping) | Evening Bell Ringing at Nanping Hill |
+| | [平湖秋月](https://westlake.xuesuizi.top/#moon) | Autumn Moon Over the Calm Lake |
+| 冬 | [断桥残雪](https://westlake.xuesuizi.top/#snow) | Lingering Snow on Broken Bridge |
 
 </details>
 
