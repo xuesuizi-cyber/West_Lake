@@ -171,13 +171,21 @@ export async function loadView(id,canvas,signal,onframe,onroam,report,options){
     details.update(camera,streamTime)
     syncSound(id==='su'&&(angle==='千年同路'||angle==='桥上留影')?.5:act(progress),era,time)
   }
+  function captureStats(){
+    Object.assign(stats,{gpuMs:clock?.ms,calls:render.info.render.calls,triangles:render.info.render.triangles,
+      textures:render.info.memory.textures,width:canvas.width,height:canvas.height,tier:settings.tier,
+      targetBytes:lens.stats.targetBytes,textureMiB:settings.textureMiB,geometry:geometry.stats,detail:details.stats})
+  }
   function animate(now){
     if(disposed||signal.aborted)return
     scheduled=requestAnimationFrame(animate)
     if(document.hidden)return
     const input=!auto&&controls.moving()
     const active=playing||input||!!(manual&&time<manual.at+2.15)
-    if(!dirty&&!active&&options.frozen()&&streamTime>=streamUntil&&!geometry.pending&&!details.pending&&!visitors?.pending)return
+    if(!dirty&&!active&&options.frozen()&&streamTime>=streamUntil&&!geometry.pending&&!details.pending&&!visitors?.pending){
+      last=now
+      return
+    }
     if(active||dirty)lastInput=now
     const idle=now-lastInput
     const fps=active||idle<350?settings.fps:idle<5000?30:15
@@ -197,10 +205,9 @@ export async function loadView(id,canvas,signal,onframe,onroam,report,options){
       if(!frozen&&budget.observe(dt,Math.max(ms,clock?.ms||0),active))scheduleResize()
       frames++;duration+=dt
       if(duration>=.75){
-        Object.assign(stats,{fps:Math.round(frames/duration),frameMs:duration*1000/frames,gpuMs:clock?.ms,
-          calls:render.info.render.calls,triangles:render.info.render.triangles,textures:render.info.memory.textures,
-          width:canvas.width,height:canvas.height,tier:settings.tier,targetBytes:lens.stats.targetBytes,
-          textureMiB:settings.textureMiB,geometry:geometry.stats,detail:details.stats})
+        captureStats()
+        stats.fps=Math.round(frames/duration)
+        stats.frameMs=duration*1000/frames
         duration=frames=0;options.tick(stats)
       }
     }catch(error){options.fail(error)}
@@ -267,7 +274,7 @@ export async function loadView(id,canvas,signal,onframe,onroam,report,options){
     if(error===gl.OUT_OF_MEMORY)throw fault('CONTEXT','Insufficient graphics memory')
     if(error!==gl.NO_ERROR)throw fault('RENDER','WebGL error '+error)
     resetClock();scheduled=requestAnimationFrame(animate)
-    stats.tier=settings.tier
+    captureStats()
     report(1,1,'ready')
   }catch(error){close();throw error}
   return {

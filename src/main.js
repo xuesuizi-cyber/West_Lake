@@ -271,7 +271,8 @@ function showStats(){
   const mb=bytes=>((bytes||0)/1048576).toFixed(1)
   const s=stats,geo=s.geometry
   const rows=[`West Lake  ${__build__}  ·  ${current?.id||'map'}  ·  ${mode==='error'?failure.code:mode==='album'?'gallery':current?phase:'map'}`]
-  if(s.tier!=null)rows.push(`${grades[s.tier]}  ${s.width||0} × ${s.height||0}  ${s.fps||0} FPS`,
+  if(s.tier!=null&&!s.width)rows.push(grades[s.tier])
+  if(s.width)rows.push(`${grades[s.tier]}  ${s.width} × ${s.height}  ${s.fps??'–'} FPS`,
     `Frame ${s.frameMs?.toFixed(1)||'–'} ms   GPU ${s.gpuMs?.toFixed(1)||'–'} ms`,
     `Draws ${s.calls||0}   Triangles ${s.triangles||0}`,`Textures ${s.textures||0}   Mip budget ${s.textureMiB||0} MiB`,
     `Targets ≈ ${mb(s.targetBytes)} MiB`)
