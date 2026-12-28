@@ -12,12 +12,15 @@ const sources = {
   web: ['public/views', 'public/mips'],
   guests: ['public/visitors'],
   skies: ['public/*.hdr'],
+  lod: ['public/lod'],
+  ktx: ['public/ktx'],
+  gallery: ['public/gallery'],
   models: ['models/*.blend'],
   art: ['textures', 'art'],
   renders: ['renders/*.png'],
 }
 const groups = {
-  web: ['web', 'guests', 'skies'],
+  web: ['web', 'guests', 'skies', 'lod', 'ktx', 'gallery'],
   blender: ['models', 'art', 'skies'],
   renders: ['renders'],
   all: Object.keys(sources),

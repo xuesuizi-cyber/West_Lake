@@ -1,102 +1,153 @@
 import { LoadingManager } from 'three'
+import { readResource, resourceStats } from './resource.js'
 
-// A long GPU-bound scene can outlive its service worker. Match immutable
-// scene bytes directly, including on a first visit before the worker claims
-// the page. The worker and page share one bucket and one eviction policy.
-async function assetCache(){
-  try{return await globalThis.caches?.open('west-lake-resources')}
-  catch(error){
-    if(error.name!=='SecurityError'&&error.name!=='InvalidStateError')throw error
-    console.warn('Persistent storage is disabled; using the browser HTTP cache.')
-  }
+export { readResource }
+
+function parallelism(options) {
+  const connection = globalThis.navigator?.connection
+  if (connection?.saveData || /2g/.test(connection?.effectiveType)) return 1
+  if (connection?.effectiveType === '3g' || connection?.rtt >= 500 || connection?.downlink < 1.5) return 2
+  const tier = options.settings?.tier
+  const lanes = options.concurrency ?? (options.handheld ? 3 : [2, 3, 5, 6][tier] ?? 4)
+  return Math.max(1, Math.min(connection?.rtt >= 250 ? 3 : 8, lanes))
 }
 
-// The logical URI is the one referenced by glTF. On handhelds a prefiltered
-// root travels first; the original is retained as the final mip level.
-export async function fetchAssets(view,night,signal,report,ladders){
-  const urls=new Map(), manager=new LoadingManager(),queue=[],chunks=new Map()
-  const fields=new Set([...Object.values(view.cloth),view.visitors,view.clearance].filter(Boolean).map(f=>f.file))
-  function enqueue(name,url,size){
-    const levels=ladders?.[name]
-    if(levels?.length>1){
-      const [root,bytes]=levels[0]
-      queue.push([url,'/mips/'+root,bytes])
-    }else if(ladders&&name.endsWith('.bin')&&!fields.has(name))chunks.set(url,size)
-    else queue.push([url,url,size])
-  }
-  for(const [name,size] of Object.entries(view.files))enqueue(name,'/views/'+name,size)
-  for(const name of [view.sky,'ripples.webp',...(night?['lunar.jpg']:[])])enqueue(name,__art__[name],__sizes__[name])
-  const total=queue.reduce((sum,[,,size])=>sum+size,0)+Array.from(chunks.values()).reduce((s,n)=>s+n,0)
-  queue.sort((a,b)=>b[2]-a[2])
-  const active=new Set(),cache=await assetCache()
-  let loaded=0
-  function release(){for(const url of urls.values())URL.revokeObjectURL(url);urls.clear()}
-  function cancel(){for(const request of active)request.abort()}
+// Bind logical glTF URLs to small prefiltered roots. The original files stay
+// available for refinement after the initial object URLs have been released.
+export async function fetchAssets(view, night, signal, report, ladders, options = {}) {
   signal.throwIfAborted()
-  signal.addEventListener('abort',cancel,{once:true})
-  function download(url,size,update){
-    return new Promise((resolve,reject)=>{
-      const request=new XMLHttpRequest()
-      request.open('GET',url)
-      if(cache)request.setRequestHeader('X-Lake-Asset','1')
-      request.responseType='blob'
-      active.add(request)
-      if(update)request.onprogress=e=>update(Math.min(size,e.loaded))
-      request.onabort=()=>reject(new DOMException('Scene closed','AbortError'))
-      request.onerror=()=>reject(new Error(`Cannot load ${url}`))
-      request.onloadend=()=>active.delete(request)
-      request.onload=()=>{
-        if(request.status!==200||request.response.size!==size){
-          reject(new Error(`${url}: HTTP ${request.status}, expected ${size} bytes, received ${request.response.size}`));return
-        }
-        resolve(request.response)
+  const manager = new LoadingManager(), urls = new Map(), queue = [], chunks = new Map()
+  const stats = resourceStats(options.stats)
+  const { lod, timeoutMs, retries } = options
+  const settings = { stats, timeoutMs, retries }
+  const fields = new Set([...Object.values(view.cloth), view.visitors, view.clearance].filter(Boolean).map(f => f.file))
+  const ladder = name => ladders?.[name.slice(name.lastIndexOf('/') + 1)]
+  let total = 0, loaded = 0
+  function enqueue(name, logical, size) {
+    let url = logical
+    const levels = ladder(name)
+    if (levels?.length > 1) {
+      url = '/mips/' + levels[0][0]
+      size = levels[0][1]
+    }
+    total += size
+    if (ladders && name.endsWith('.bin') && !fields.has(name)) chunks.set(url, size)
+    else queue.push({ logical, url, size })
+  }
+  for (const [name,size] of Object.entries(view.files)) {
+    if (lod && (name === view.model || (name.endsWith('.bin') && !fields.has(name)))) continue
+    enqueue(name, '/views/' + name, size)
+  }
+  if (lod) for (const [name,size] of Object.entries(lod.files)) enqueue(name, '/lod/' + name, size)
+  for (const name of [view.sky, 'ripples.webp', ...(night ? ['lunar.jpg'] : [])]) enqueue(name, __art__[name], __sizes__[name])
+
+  const loading = new AbortController()
+  const cancel = () => loading.abort(signal.reason)
+  signal.addEventListener('abort', cancel, { once: true })
+  const pending = new Map(), measured = new Set()
+  function release() {
+    signal.removeEventListener('abort', cancel)
+    loading.abort()
+    pending.clear()
+    for (const url of urls.values()) URL.revokeObjectURL(url)
+    urls.clear()
+  }
+  function read(url, size) {
+    return readResource(url, size, signal, settings)
+  }
+  function initial(url, size) {
+    let received = 0
+    return readResource(url, size, loading.signal, {
+      ...settings,
+      asBuffer: chunks.has(url),
+      report(bytes, _, phase, extra) {
+        if (loading.signal.aborted) return
+        loaded += bytes - received
+        received = bytes
+        report(loaded, total, phase, extra)
       }
-      request.send()
     })
   }
-  async function read(url,size,measured=false){
-    signal.throwIfAborted()
-    let received=0
-    function update(bytes){
-      loaded+=bytes-received
-      received=bytes
-      report(loaded,total)
+
+  // Limit bytes as well as request count: fetching, hashing and committing
+  // several large files at once can otherwise exhaust a mobile tab's memory.
+  queue.sort((a,b) => b.size - a.size)
+  let pressure = 0, successes = 0
+  function lanes() { return Math.max(1, parallelism(options) - pressure) }
+  async function bootstrap() {
+    let index = 0, active = 0, bytes = 0
+    return new Promise((resolve, reject) => {
+      function schedule() {
+        if (index === queue.length && !active) return resolve()
+        const limit = lanes()
+        while (index < queue.length && active < limit) {
+          const { logical, url, size } = queue[index]
+          if (active && bytes + size > limit * 6 * 1024 * 1024) break
+          index++
+          active++
+          bytes += size
+          const before = stats.retries
+          initial(url, size).then(data => {
+            loading.signal.throwIfAborted()
+            urls.set(logical, URL.createObjectURL(data))
+            if (stats.retries !== before) {
+              pressure = Math.min(pressure + 1, parallelism(options) - 1)
+              successes = 0
+            } else if (pressure && ++successes >= 4) {
+              pressure--
+              successes = 0
+            }
+            active--
+            bytes -= size
+            schedule()
+          }).catch(reject)
+        }
+      }
+      schedule()
+    })
+  }
+
+  // meshStreams requests physical buffers in parser dependency order. Keep
+  // at most one verified buffer ahead of the decoder. Defer speculative
+  // failures until the parser needs them.
+  function prefetch() {
+    if (pending.size || lanes() < 4 || options.handheld) return
+    for (const [url, size] of chunks) {
+      if (measured.has(url)) continue
+      if (size <= 16 * 1024 * 1024) {
+        measured.add(url)
+        pending.set(url, initial(url, size).then(bytes => ({ bytes }), error => ({ error })))
+      }
+      break
     }
-    const hit=await cache?.match(url,{ignoreVary:true})
-    signal.throwIfAborted()
-    let data=await hit?.blob()
-    if(data?.size!==size){
-      signal.throwIfAborted()
-      data=await download(url,size,measured?update:null)
-      if(cache)await cache.put(url,new Response(data)).catch(error=>{
-        console.warn('Could not retain a scene asset on this device:',error.message)
-      })
+  }
+  async function getChunk(url) {
+    loading.signal.throwIfAborted()
+    const size = chunks.get(url)
+    let bytes
+    if (pending.has(url)) {
+      const result = await pending.get(url)
+      pending.delete(url)
+      if (result.error) throw result.error
+      bytes = result.bytes
+    } else if (measured.has(url)) {
+      bytes = await readResource(url, size, loading.signal, { ...settings, asBuffer: true })
+    } else {
+      measured.add(url)
+      bytes = await initial(url, size)
     }
+    loading.signal.throwIfAborted()
+    prefetch()
+    return bytes
+  }
+  try {
+    await bootstrap()
     signal.throwIfAborted()
-    if(measured)update(size)
-    return data
+    prefetch()
+  } catch (error) {
+    release()
+    throw error
   }
-  const next=async()=>{
-    while(queue.length){
-      const [logical,url,size]=queue.shift()
-      const data=await read(url,size,true)
-      urls.set(logical,URL.createObjectURL(data))
-    }
-  }
-  try{
-    await Promise.all(Array.from({length:ladders?3:6},next))
-    signal.throwIfAborted()
-  }catch(error){
-    queue.length=0
-    cancel();release();throw error
-  }
-  manager.setURLModifier(url=>urls.get(url)??url)
-  async function getChunk(url){
-    // Never stage the entire 250+ MiB compressed crossing as one Blob or
-    // ArrayBuffer. Only the current independently decodable span is live.
-    const first=chunks.delete(url)
-    const data=await read(url,view.files[url.slice('/views/'.length)],first)
-    return data.arrayBuffer()
-  }
-  return {manager,release,getChunk,read,ladder:name=>ladders[name]}
+  manager.setURLModifier(url => urls.get(url.replace(/^\/lod\/\.\.\/views\//, '/views/')) ?? url)
+  return { manager, release, getChunk, read, ladder, stats }
 }

@@ -10,6 +10,9 @@ art/*.npy
 /public/views/
 /public/mips/
 /public/visitors/
+/public/lod/
+/public/ktx/
+/public/gallery/
 /public/*.hdr
 /models/*.blend
 /renders/*.png
