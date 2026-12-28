@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eaf0e9">
+  <title>West Lake · 西湖四季</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/src/ui.css">
+</head>
+<body>
+  <main id="map">
+    <div id="painting">
+      <div class="drift"></div>
+      <nav id="places" aria-label="West Lake"></nav>
+    </div>
+    <div class="title"><h1>West Lake</h1><p id="location"></p></div>
+    <footer>
+      <button id="about"></button>
+      <div id="seasons"></div>
+      <button id="tour" class="solid"></button>
+    </footer>
+  </main>
+  <section id="stage" hidden>
+    <canvas id="lake"></canvas>
+    <div id="shade"></div>
+    <div id="loading">
+      <div class="load-title">
+        <span lang="zh"></span><small lang="en"></small>
+      </div>
+      <div id="poetry"></div>
+      <div class="load-meter">
+        <progress id="loadProgress" value="0" max="1"></progress>
+        <div><p role="status"></p><output id="percentage">0%</output></div>
+      </div>
+      <button id="retry" hidden></button>
+    </div>
+    <article>
+      <div id="chapter"></div>
+      <h2 lang="zh"></h2>
+      <h3></h3>
+      <p id="story"></p>
+      <button id="guidebook" aria-controls="story"></button>
+    </article>
+    <figure id="note" hidden>
+      <button id="closeNote"></button>
+      <img alt="三潭印月" width="744" height="360">
+      <figcaption></figcaption>
+    </figure>
+    <div id="eras" role="group" hidden>
+      <button data-era="0"></button><button data-era="1"></button>
+    </div>
+    <div id="guide"></div>
+    <div id="focusName" hidden></div>
+    <div id="viewpoints" popover="auto"></div>
+    <div class="controls">
+      <button id="play"></button>
+      <input id="timeline" type="range" min="0" max="2400" value="0">
+      <button id="roam"></button>
+      <button id="angles" popovertarget="viewpoints"></button>
+      <button id="details"></button>
+      <button id="previous"></button>
+      <button id="next"></button>
+    </div>
+  </section>
+  <header>
+    <div class="brand" lang="zh">西湖<span>杭州</span></div>
+    <button id="back" hidden></button>
+    <span id="shortTitle" lang="zh" hidden></span>
+    <div class="utilities">
+      <button id="sound"></button>
+      <button id="language"></button>
+    </div>
+  </header>
+  <dialog id="info">
+    <form method="dialog"><button id="closeInfo"></button></form>
+    <h2></h2><p></p><div id="sources"></div>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

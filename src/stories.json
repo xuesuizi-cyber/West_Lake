@@ -1,0 +1,155 @@
+[
+  {
+    "id": "su",
+    "zh": "苏堤春晓",
+    "guideEn": "Besides the scenery of willows and bridges in the mist, there is also the beautiful landscape along the causeway, which resembles an unwinding scroll painting.",
+    "guideZh": "雾中有柳有桥，长堤上的景致也如一卷画轴，随着脚步缓缓展开。",
+    "en": "Su Causeway in the Morning of Spring",
+    "storyZh": "1090年，诗人苏轼任杭州知州，主持疏浚西湖。民工把挖出的湖泥和水草堆成一道长堤，架起六座桥，南北两岸从此有了近路。九百多年后，杭州人依旧走着这条路，春晓时分，一路桃红柳绿。",
+    "storyEn": "In 1090, the poet Su Shi (苏轼), then governor of Hangzhou, had West Lake dredged. Workers piled the silt and weeds into a causeway with six bridges, a shortcut between the north and south shores. Over nine centuries later, people still walk that route under willows and peach blossom.",
+    "lat": 30.2329551,
+    "lon": 120.1386832,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948534.html",
+      "https://westlake.hangzhou.gov.cn/art/2022/7/8/art_1639430_59037825.html",
+      "https://m.gushiwen.cn/shiwenv_13d933cafc30.aspx"
+    ]
+  },
+  {
+    "id": "willow",
+    "zh": "柳浪闻莺",
+    "guideEn": "It was so named because there were orioles singing in the willows in the garden.",
+    "guideZh": "这一景得名于旧时园中的垂柳，以及在柳枝间鸣啭的黄莺。",
+    "en": "Orioles Singing in the Willows",
+    "storyZh": "南宋时，清波门外是皇家御园聚景园。园里垂柳成行，连桥也取名“柳浪”。如今人人都能来听莺。风过柳梢，绿浪一起，先听见枝头一声应一声，才瞥见柳丝间一闪的金黄。",
+    "storyEn": "Beyond Qingbo Gate lay Jujing, an imperial garden of the Southern Song. Even a bridge there was named for the waves the wind makes in the willows. Today anyone can come to listen. The orioles call back and forth long before you catch a flash of gold.",
+    "lat": 30.2419031,
+    "lon": 120.14946,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948529.html",
+      "https://wgly.hangzhou.gov.cn/col/col1229819081/index.html",
+      "https://westlake.hangzhou.gov.cn/art/2024/3/4/art_1643935_59046171.html"
+    ]
+  },
+  {
+    "id": "lotus",
+    "zh": "曲院风荷",
+    "guideEn": "It is known for the Winding Garden, the distillery for making government-sold wine in the Southern Song Dynasty, and the lotus pond around it.",
+    "guideZh": "南宋时的麯院是酿造官酒的作坊，连同四周的荷塘，一起成就了这一景。",
+    "en": "Breeze-ruffled Lotus at Winding Garden",
+    "storyZh": "南宋时，洪春桥畔有座官家酒坊，叫“麯院”。盛夏傍晚，湖风把酒香和荷香一同送到游人身边。后来酒坊没了，“麯院”也写成了“曲院”。如今走过荷塘，风里还留着一味香。",
+    "storyEn": "In the Southern Song, brewers made wine for the government near Hongchun Bridge. On summer evenings the breeze carried two scents to passersby, wine from the brewery and lotus from the ponds. The brewery is long gone. One fragrance still comes in on the wind.",
+    "lat": 30.25349,
+    "lon": 120.13073,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948533.html",
+      "https://westlake.hangzhou.gov.cn/art/2024/3/4/art_1643935_59046167.html",
+      "https://wgly.hangzhou.gov.cn/art/2013/7/16/art_1229490922_58932127.html"
+    ]
+  },
+  {
+    "id": "pools",
+    "zh": "三潭印月",
+    "guideEn": "Three stone pagodas were erected to mark off the \"no-planting\" zone in the waters in the Northern Song Dynasty, and the original name referred to their reflections in the lake in the moonlight.",
+    "guideZh": "北宋以三塔标出湖中禁种菱藕的水域。景名最初所说的，正是月下三塔倒映湖中的情景。",
+    "en": "Three Pools Mirroring the Moon",
+    "storyZh": "中秋赏月，湖上还有个点灯的老法子。三座石塔各开五个圆孔，糊上薄纸，塔里燃起灯烛，石塔就成了三盏水灯。船上望去，水中仿佛多了一轮轮小月亮。翻过一元人民币纸币，又能见到这三座塔。",
+    "storyEn": "There’s an old way to make more moons for the Mid-Autumn Festival. With thin paper over their round windows and candles inside, the three stone pagodas become lanterns. From a passing boat, each reflection looks like a little moon. Turn over a Chinese one-yuan note and there are the three pagodas again.",
+    "lat": 30.2394106,
+    "lon": 120.139741,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948528.html",
+      "https://westlake.hangzhou.gov.cn/art/2025/1/24/art_1639430_59050863.html",
+      "https://wgly.hangzhou.gov.cn/art/2024/3/6/art_1229733880_58953461.html",
+      "https://wgly.hangzhou.gov.cn/art/2013/7/16/art_1229490922_58932127.html"
+    ]
+  },
+  {
+    "id": "leifeng",
+    "zh": "雷峰夕照",
+    "guideEn": "The place is known all over China as the setting for the folk story \"The White Snake\", because of which the Leifeng Pagoda is considered a traditional symbol of steadfast love.",
+    "guideZh": "这里因民间故事《白蛇传》而闻名全国，雷峰塔也由此成为坚贞爱情的象征。",
+    "en": "Leifeng Pagoda in Evening Glow",
+    "storyZh": "《白蛇传》里的一段姻缘，始于断桥雨中的一把伞。许仙把伞借给白蛇化身的白素贞，两人相爱成婚。后来，法海将白素贞镇在雷峰塔下。传说二十年后，小青救出了她，一家人终于团圆。",
+    "storyEn": "In the Legend of the White Snake, love begins with a borrowed umbrella. In the rain on Broken Bridge, Xu Xian (许仙) lends his to Bai Suzhen (白素贞), a white snake in human form. They marry, but the monk Fahai (法海) imprisons her beneath Leifeng Pagoda. Twenty years pass before Xiaoqing (小青) frees her to rejoin her family.",
+    "lat": 30.2338588,
+    "lon": 120.1449996,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948526.html",
+      "https://wgly.hangzhou.gov.cn/art/2023/8/9/art_1229740544_58948158.html"
+    ]
+  },
+  {
+    "id": "nanping",
+    "zh": "南屏晚钟",
+    "guideEn": "It is characterized by the sound of the bell from Jingci Temple on the north slope of Nanping Hill, which can be heard all over the lake.",
+    "guideZh": "此景以南屏山北麓净慈寺的钟声闻名。一声钟响，满湖可闻。",
+    "en": "Evening Bell Ringing at Nanping Hill",
+    "storyZh": "黄昏，净慈寺的僧人敲响青铜大钟。南屏山的岩壁送回一声长长的回响，湖那头也听得见。每逢辞旧迎新，人们守在钟楼内外，等第一百零八声钟响，迎来新年，祈愿岁岁平安。",
+    "storyEn": "At dusk a monk strikes the great bronze bell at Jingci Temple. The cliffs of Nanping Hill answer, and the note carries clear across the lake. On New Year’s Eve, people gather around the bell tower to wait for the 108th stroke. With it comes a new year and a wish for peace.",
+    "lat": 30.2309742,
+    "lon": 120.144151,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948525.html",
+      "https://westlake.hangzhou.gov.cn/art/2024/3/4/art_1643935_59046175.html",
+      "https://wgly.hangzhou.gov.cn/art/2013/7/16/art_1229490920_58932118.html",
+      "https://hznews.hangzhou.com.cn/chengshi/content/2021-10/14/content_8072176_0.htm"
+    ]
+  },
+  {
+    "id": "moon",
+    "zh": "平湖秋月",
+    "guideEn": "The Scenic Place was notable for the view of the moon from a boat on the lake on autumn nights in the Southern Song Dynasty, when it was first named.",
+    "guideZh": "南宋初定景名之时，平湖秋月以秋夜泛舟湖上、看一轮明月著称。",
+    "en": "Autumn Moon Over the Calm Lake",
+    "storyZh": "南宋人说起“平湖秋月”，并不指岸上哪一处。秋夜泛舟，船停在哪里，哪里便是赏月处。几百年后，康熙皇帝题下这四个字，把这一景定在孤山东南角的临湖小院。",
+    "storyEn": "In the Southern Song, this view had no fixed address. On an autumn night you took a boat out, and wherever you rested your oars was the place to watch the moon. Centuries later the Kangxi Emperor (康熙帝) inscribed its four Chinese characters and chose this lakeside courtyard on Gushan Island.",
+    "lat": 30.25436,
+    "lon": 120.14151,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948532.html",
+      "https://wgly.hangzhou.gov.cn/art/2013/7/16/art_1229490922_58932127.html"
+    ]
+  },
+  {
+    "id": "snow",
+    "zh": "断桥残雪",
+    "guideEn": "After a snowfall, when the snow on the more exposed side has melted, the shaded side remains white, thus looking as if a long white belt has been ripped apart on the bridge.",
+    "guideZh": "雪后，向阳处的雪渐渐消融，背阴处依旧洁白。远望恍若一道白带从桥上断开。",
+    "en": "Lingering Snow on Broken Bridge",
+    "storyZh": "南宋王洧咏断桥：“望湖亭外半青山，跨水修梁影亦寒。”几百年后，大雪连下三日，张岱乘小舟去湖心亭看雪：“天与云与山与水，上下一白。”到了亭上，竟有两位素不相识的赏雪人，拉他同饮。",
+    "storyEn": "The Southern Song poet Wang Wei (王洧) wrote, “Beyond Wanghu Pavilion, hills half green. The long bridge spans the water, even its shadow cold.” Centuries later, Zhang Dai (张岱) took a boat out after three days of snow. “Sky and clouds and hills and water, one white above and below.” At the lake pavilion, two strangers invited him to share their wine.",
+    "lat": 30.26083,
+    "lon": 120.14694,
+    "nameSource": "https://wgly.hangzhou.gov.cn/en/oc/wh/wl/index.html",
+    "nameStatus": "verbatim",
+    "storyStatus": "adapted",
+    "sources": [
+      "https://wgly.hangzhou.gov.cn/art/2023/8/17/art_1229740539_58948531.html",
+      "https://wgly.hangzhou.gov.cn/art/2013/7/16/art_1229490922_58932127.html",
+      "https://epaper.gmw.cn/sz/html/2012-12/01/nw.D110000sz_20121201_6-04.htm",
+      "https://zh.wikisource.org/wiki/湖心亭看雪"
+    ]
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "providerLicense": "https://polyhaven.com/license",
+  "processing": "Native Poly Haven 2K JPEG maps, no resampling. Diffuse: sRGB; linear-light albedo tint and highlight roll-off except unchanged bark and soil. Normal: non-color tangent-space OpenGL (+Y), with mean tilt removed by vector rotation and normalization for stone, wood and tile. Roughness: non-color grayscale from the original Rough maps. Size in meters per UV repeat is rounded from provider dimensions.",
+  "assets": [
+    {"files": ["stone.jpg", "stone_normal.jpg", "stone_rough.jpg"], "title": "Rock 05", "artists": ["Rob Tuytel"], "source": "https://polyhaven.com/a/rock_05", "sizeMeters": [1.5, 1.5]},
+    {"files": ["pathStone.jpg", "pathStone_normal.jpg", "pathStone_rough.jpg"], "title": "Grey Stone Path", "artists": ["Amal Kumar"], "source": "https://polyhaven.com/a/grey_stone_path", "sizeMeters": [1.8, 1.8]},
+    {"files": ["bark.jpg", "bark_normal.jpg", "bark_rough.jpg"], "title": "Bark Willow 02", "artists": ["Charlotte Baglioni"], "source": "https://polyhaven.com/a/bark_willow_02", "sizeMeters": [2.15, 2.15]},
+    {"files": ["wood.jpg", "wood_normal.jpg", "wood_rough.jpg"], "title": "Rough Wood", "artists": ["Rob Tuytel"], "source": "https://polyhaven.com/a/rough_wood", "sizeMeters": [0.5, 0.5]},
+    {"files": ["grass.jpg", "grass_normal.jpg", "grass_rough.jpg"], "title": "Leafy Grass", "artists": ["Charlotte Baglioni"], "source": "https://polyhaven.com/a/leafy_grass", "sizeMeters": [2, 2]},
+    {"files": ["soil.jpg", "soil_normal.jpg", "soil_rough.jpg"], "title": "Forest Ground 04", "artists": ["Rob Tuytel", "Rico Cilliers"], "source": "https://polyhaven.com/a/forest_ground_04", "sizeMeters": [3.15, 3.15]},
+    {"files": ["tile.jpg", "tile_normal.jpg", "tile_rough.jpg"], "title": "Grey Roof Tiles", "artists": ["Rob Tuytel"], "source": "https://polyhaven.com/a/grey_roof_tiles", "sizeMeters": [3, 3]},
+    {"files": ["plaster.jpg", "plaster_normal.jpg", "plaster_rough.jpg"], "title": "Painted Plaster Wall", "artists": ["Amal Kumar"], "source": "https://polyhaven.com/a/painted_plaster_wall", "sizeMeters": [2, 2]},
+    {"files": ["cloth.jpg", "cloth_normal.jpg", "cloth_rough.jpg"], "title": "Crepe Satin", "artists": ["colormass", "Rico Cilliers"], "source": "https://polyhaven.com/a/crepe_satin", "sizeMeters": [0.2632, 0.2679]}
+  ]
+}
