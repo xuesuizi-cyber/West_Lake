@@ -1,0 +1,48 @@
+name: Publish verified asset draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New draft tag in assets.json (e.g. v2.0.0)
+        type: string
+        required: true
+      deploy:
+        description: Build and deploy main after publication
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'xuesuizi-cyber/West_Lake' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: westlake-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /assets.json
+            /tools/ci-release.py
+            /ops/deploy.py
+      - name: Verify uploaded digests and publish at the current main SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 -I tools/ci-release.py publish
+
+  deploy:
+    needs: publish
+    if: inputs.deploy
+    uses: ./.github/workflows/deploy.yml
+    with:
+      action: deploy

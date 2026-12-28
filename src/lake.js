@@ -1,5 +1,15 @@
 import * as T from 'three'
 
+export const mirrorScale=.957
+
+// Highest screen-space row that can meet the lake. Include both corners
+// when the camera rolls and retain off-centre photographic projections.
+export function waterHorizon(camera){
+  const m=camera.matrixWorld.elements,e=camera.projectionMatrix.elements
+  if(m[5]<=0)return Infinity
+  return (m[9]+(Math.abs(m[1])-m[1]*e[8])/e[0])*e[5]/m[5]-e[9]
+}
+
 // Wave heights are optical slopes. No moving triangles cross a leaf or the
 // inside of a boat. The lake and every floor share the same depth attachment.
 function surfaceShader(id,emitters,pond){
@@ -127,7 +137,7 @@ function surfaceShader(id,emitters,pond){
     }`
 }
 
-export function lake(id,colors,sun,ripples,pond,model){
+export function lake(id,colors,sun,ripples,pond,model,settings){
   const rain=id==='su'||id==='willow',winter=id==='snow',dusk=id==='leifeng'
   ripples.wrapS=ripples.wrapT=T.RepeatWrapping
   ripples.anisotropy=8
@@ -136,7 +146,8 @@ export function lake(id,colors,sun,ripples,pond,model){
   for(let i=0;i<points.count;i++)points.setXY(i,distance(points.getX(i)),distance(points.getY(i)))
   grid.computeBoundingSphere()
   const reflection=new T.WebGLRenderTarget(1,1,{
-    type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.FloatType)
+    type:settings.floatTargets?T.HalfFloatType:T.UnsignedByteType,
+    depthTexture:new T.DepthTexture(1,1,T.FloatType)
   })
   const textureMatrix=new T.Matrix4()
   const uniform={
@@ -189,31 +200,27 @@ export function lake(id,colors,sun,ripples,pond,model){
   // Nested framebuffer switches during a draw lose depth on some tile GPUs.
   const mirror=new T.PerspectiveCamera(),direction=new T.Vector3()
   const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4()
+  const view=new T.Matrix4(),projection=new T.Matrix4(),wakeProjection=new T.Matrix4()
+  let reflectedAt=-Infinity,reflectedEra,reflections=0
   water.frustumCulled=false
   return {
     surface:water,
-    prepare(renderer,scene,camera,time,filming){
+    get reflections(){return reflections},
+    get targetBytes(){return reflection.width*reflection.height*(settings.floatTargets?12:8)},
+    prepare(renderer,scene,camera,time,filming,modern){
       // Every directed Jingci view faces inland, behind the compound wall.
       // Free flight retains the entire lake, including from the upper storey.
-      water.visible=false
-      if(id==='nanping'&&filming)return
+      uniform.time.value=time*(winter?.32:1)
       camera.updateMatrixWorld()
-      camera.getWorldDirection(direction)
-      const horizon=-direction.y/Math.max(.00001,Math.hypot(direction.x,direction.z))*camera.projectionMatrix.elements[5]-camera.projectionMatrix.elements[9]
-      if(horizon<=-1)return
-      mirror.position.copy(camera.position)
-      mirror.position.y*=-1
-      mirror.up.setFromMatrixColumn(camera.matrixWorld,1)
-      mirror.up.y*=-1
-      direction.y*=-1
-      mirror.lookAt(direction.add(mirror.position))
-      mirror.updateMatrixWorld()
-      mirror._reversedDepth=camera.reversedDepth
-      mirror.near=camera.near
-      mirror.far=camera.far
+      const horizon=waterHorizon(camera)
+      water.visible=horizon>-1&&!(id==='nanping'&&filming)
+      if(!water.visible){
+        reflectedAt=-Infinity
+        return
+      }
       if(trails.length){
         let count=0
-        domain.setFromProjectionMatrix(textureMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
+        domain.setFromProjectionMatrix(wakeProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
           camera.coordinateSystem,camera.reversedDepth)
         for(const {obj,width} of trails){
           wakeBounds.set(obj.position,13*width)
@@ -226,12 +233,33 @@ export function lake(id,colors,sun,ripples,pond,model){
       water.position.set(camera.position.x,0,camera.position.z)
       water.updateMatrixWorld()
       uniform.eye.value.copy(camera.position)
-      uniform.time.value=time*(winter?.32:1)
+      // Never reuse a different viewpoint or troupe, even for one frame
+      // after a cut. Waves and hulls above run at the presentation rate.
+      if(settings.tier<3&&!settings.moving&&settings.reflectionHz>0&&
+        time>=reflectedAt&&time-reflectedAt+1e-5<1/settings.reflectionHz&&modern===reflectedEra&&
+        view.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix))return
+      water.visible=false
+      view.copy(camera.matrixWorld)
+      projection.copy(camera.projectionMatrix)
+      reflectedAt=time
+      reflectedEra=modern
+      reflections++
+      mirror.position.copy(camera.position)
+      mirror.position.y*=-1
+      mirror.up.setFromMatrixColumn(view,1)
+      mirror.up.y*=-1
+      direction.setFromMatrixColumn(view,2).negate()
+      direction.y*=-1
+      mirror.lookAt(direction.add(mirror.position))
+      mirror.updateMatrixWorld()
+      mirror._reversedDepth=camera.reversedDepth
+      mirror.near=camera.near
+      mirror.far=camera.far
       // Reflection reverses the camera's horizontal axis, including the
       // one-yuan framing offset. Overscan leaves pixels for wave distortion.
       mirror.projectionMatrix.copy(camera.projectionMatrix)
       const e=mirror.projectionMatrix.elements
-      e[0]*=.957;e[5]*=.957;e[8]*=-.957;e[9]*=.957
+      e[0]*=mirrorScale;e[5]*=mirrorScale;e[8]*=-mirrorScale;e[9]*=mirrorScale
       textureMatrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
         .multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse)
       // Oblique clipping at lake level. In reverse Z the far corner is at
@@ -244,7 +272,7 @@ export function lake(id,colors,sun,ripples,pond,model){
       clip.multiplyScalar((mirror.reversedDepth?-1:2)/clip.dot(corner))
       e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+(mirror.reversedDepth?-1:1);e[14]=clip.w
       mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
-      const h=Math.min(reflection.height,Math.ceil((.613+.4785*horizon)*reflection.height))
+      const h=Math.min(reflection.height,Math.ceil((.613+.5*mirrorScale*horizon)*reflection.height))
       reflection.scissor.set(0,0,reflection.width,h)
       reflection.scissorTest=h<reflection.height
       const previous=renderer.getRenderTarget()
@@ -253,7 +281,11 @@ export function lake(id,colors,sun,ripples,pond,model){
       renderer.setRenderTarget(previous)
       water.visible=true
     },
-    resize(w,h){reflection.setSize(w,h)},
+    resize(w,h){
+      const scale=settings.reflectionScale
+      reflection.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)))
+      reflectedAt=-Infinity
+    },
     dispose(){reflection.dispose();ripples.dispose()}
   }
 }

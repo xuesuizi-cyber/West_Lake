@@ -1,8 +1,32 @@
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 
-// Rotate the photographed sky so the main lobe and the physical key agree. The radius
-// of both discs is deliberately enlarged to read in the same way as a long-lens insert.
+// Decode RGBE off the render thread. If module workers are unavailable, use
+// exactly the same HDRLoader on the main thread, not an LDR substitute.
+export async function decodeSky(blob,signal){
+  const buffer=await blob.arrayBuffer()
+  signal.throwIfAborted()
+  if(typeof Worker==='undefined')return new HDRLoader().parse(buffer)
+  let worker,abort
+  try{
+    worker=new Worker(new URL('./textureHDR.worker.js',import.meta.url),{type:'module'})
+    return await new Promise((resolve,reject)=>{
+      abort=()=>reject(signal.reason)
+      signal.addEventListener('abort',abort,{once:true})
+      worker.onmessage=event=>resolve(event.data)
+      worker.onerror=event=>{event.preventDefault();reject(new Error(event.message))}
+      worker.postMessage(buffer,[buffer])
+    })
+  }catch(error){
+    if(signal.aborted)throw error
+    const bytes=buffer.byteLength?buffer:await blob.arrayBuffer()
+    signal.throwIfAborted()
+    return new HDRLoader().parse(bytes)
+  }finally{
+    worker?.terminate()
+    if(abort)signal.removeEventListener('abort',abort)
+  }
+}
 export async function skyCapture(view,night,manager){
   const [sky,lunar] = await Promise.all([
     new HDRLoader(manager).loadAsync(__art__[view.sky]),
@@ -10,9 +34,30 @@ export async function skyCapture(view,night,manager){
   ])
   sky.mapping=T.EquirectangularReflectionMapping
   sky.wrapS=T.RepeatWrapping
-  return {sky,lunar,dispose(){sky.dispose();lunar?.dispose()}}
+  return {
+    sky,lunar,
+    replace({data,width,height,type}){
+      // New identity invalidates Three's cached PMREM as well as GL storage.
+      const next=new T.DataTexture(data,width,height,T.RGBAFormat,type)
+      next.colorSpace=sky.colorSpace
+      next.flipY=sky.flipY
+      next.minFilter=sky.minFilter
+      next.magFilter=sky.magFilter
+      next.mapping=sky.mapping
+      next.wrapS=sky.wrapS
+      next.needsUpdate=true
+      const previous=this.sky
+      if(this.scene.environment===previous)this.scene.environment=next
+      this.sky=this.photograph.value=next
+      previous.dispose()
+      previous.image.data=null
+    },
+    dispose(){this.sky.dispose();lunar?.dispose()}
+  }
 }
 
+// Rotate the photographed sky so the main lobe and the physical key agree. The radius
+// of both discs is deliberately enlarged to read in the same way as a long-lens insert.
 export function skyDome(scene,colors,sun,night,clock,photo,view){
   const azimuth=Math.atan2(sun.z,sun.x)
   const heading=T.MathUtils.degToRad(view.heading)
@@ -76,6 +121,8 @@ export function skyDome(scene,colors,sun,night,clock,photo,view){
         #include <colorspace_fragment>
       }`
   })
+  photo.scene=scene
+  photo.photograph=material.uniforms.photograph
   const mesh=new T.Mesh(new T.SphereGeometry(5600,64,48),material)
   mesh.frustumCulled=false
   mesh.renderOrder=-1

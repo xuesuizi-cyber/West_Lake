@@ -5,6 +5,8 @@
   "scripts": {
     "assets": "node tools/assets.mjs restore",
     "assets:pack": "node tools/assets.mjs pack",
+    "test": "node --test tests/*.mjs && python3 -I tools/ci-test.py",
+    "detail": "node tools/geometryLod.mjs && node tools/textureKtx.mjs",
     "models": "bash model/generate.sh",
     "export": "bash model/export.sh",
     "dev": "vite",

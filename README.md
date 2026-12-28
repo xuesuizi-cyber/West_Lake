@@ -46,7 +46,9 @@ Choose a view on the painted map or select **Begin journey** to follow the seaso
 
 </details>
 
-**Viewpoints** offers 50 camera positions across the eight scenes. Drag to orbit, scroll or pinch to zoom, use <kbd>WASD</kbd> to move and <kbd>Q</kbd> / <kbd>E</kbd> to descend or rise. Select **Return to film** to resume.
+**Viewpoints** offers 50 camera positions. Drag to look around, right-drag to pan, and scroll or pinch to zoom. Use <kbd>WASD</kbd> to move, <kbd>Q</kbd> / <kbd>E</kbd> to descend or rise, and hold <kbd>Shift</kbd> to sprint. Choose **Orbit** in viewing settings to circle a landmark instead of turning in place. **Return to film** resumes the journey.
+
+Quality is automatic by default. In viewing settings you can choose a fixed quality, freeze the scene when paused, inspect performance or browse the 18 UHD stills without WebGL. If rendering stops, use **Retry safely** to reopen the same view at a lower budget. Completed downloads and verified partial blocks can be reused while browser storage is available.
 
 ## Run locally
 
@@ -60,7 +62,7 @@ npm run assets
 npm run dev
 ```
 
-Open the local URL printed by Vite. The first asset download is about **2.85 GB** for the complete web build. Visitors to a deployed site load scenes on demand. The browser reuses cached files when storage is available. A desktop browser is recommended; some mobile WebKit devices may reload when switching between large scenes.
+Open the local URL printed by Vite. The first asset download is about **3.16 GB** for the complete web build. Visitors to a deployed site load scenes on demand. The browser reuses cached files when storage is available. A desktop browser is recommended; some mobile WebKit devices may reload when switching between large scenes.
 
 ## Asset packs
 
@@ -71,14 +73,14 @@ The Git checkout contains source code, the map, audio, fonts and previews. [Rele
 | `npm run assets` | Web scenes, texture levels, visitor tiles and skies |
 | `npm run assets -- blender` | Eight `.blend` files, source artwork, textures and skies |
 | `npm run assets -- renders` | 18 full-size 3840 × 2160 WebGL stills |
-| `npm run assets -- all` | All six packs, including shared skies only once |
+| `npm run assets -- all` | All nine packs, including shared skies only once |
 
 Run the same command after pulling changes or if a download stops. Matching packs are skipped. Back up edited assets before updating. For offline installation, set `WEST_LAKE_ASSETS` to a directory containing the downloaded `.tar` files.
 
 <details>
 <summary><strong>Maintaining a release</strong></summary>
 
-Start with all six packs installed. After editing the assets, run `npm run assets:pack -- v1.1.0` with a new version tag. Commit the updated `assets.json` alongside the code. Attach the new archives from `work/releases/` to the matching GitHub release. Unchanged packs keep their original tags, so leave older releases available.
+Install all packs before editing assets. After exporting a scene, set `BASISU` to the Basis Universal encoder, run `npm run detail` to regenerate the geometry pages and KTX2 textures, then `npm run assets:pack -- v2.1.0` with an unused tag. Commit the new manifests, and upload only changed archives from `work/releases/` to the matching draft. On `main`, dispatch **Publish verified asset draft** with that tag. Keep previous releases available; unchanged packs keep their original tags.
 
 </details>
 
@@ -92,10 +94,11 @@ For procedural rebuilding, use Blender 5.0, Bash, Python 3 with NumPy, SciPy, Op
 npm run assets -- all
 npm run models -- willow
 npm run export
+npm run detail
 npm run build
 ```
 
-Omit `-- willow` to regenerate all eight scenes. Export processes all eight models, checks triangle counts and rebuilds the runtime manifests. Skip `npm run models` when exporting edits made directly in Blender.
+Omit `-- willow` to regenerate all eight scenes. Export processes all eight models and checks triangle counts. Skip `npm run models` when exporting hand edits. After exporting, regenerate streamed detail with `npm run detail` (requires the Basis Universal encoder on `BASISU`).
 
 ## Build and deploy
 

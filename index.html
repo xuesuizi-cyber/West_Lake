@@ -7,6 +7,7 @@
   <title>West Lake · 西湖四季</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/src/ui.css">
+  <link rel="stylesheet" href="/src/preferences.css">
 </head>
 <body>
   <main id="map">
@@ -22,7 +23,17 @@
     </footer>
   </main>
   <section id="stage" hidden>
-    <canvas id="lake"></canvas>
+    <canvas id="lake" tabindex="-1"></canvas>
+    <div id="album" hidden>
+      <img alt="">
+      <nav>
+        <button id="prevPhoto"></button>
+        <span id="photoLabel" aria-live="polite"></span>
+        <button id="nextPhoto"></button>
+        <button id="albumStory"></button>
+        <button id="open3d"></button>
+      </nav>
+    </div>
     <div id="shade"></div>
     <div id="loading">
       <div class="load-title">
@@ -33,7 +44,11 @@
         <progress id="loadProgress" value="0" max="1"></progress>
         <div><p role="status"></p><output id="percentage">0%</output></div>
       </div>
-      <button id="retry" hidden></button>
+      <div id="recovery" hidden>
+        <button id="retry" hidden></button>
+        <button id="stillView"></button>
+        <button id="diagnose"></button>
+      </div>
     </div>
     <article>
       <div id="chapter"></div>
@@ -68,10 +83,29 @@
     <button id="back" hidden></button>
     <span id="shortTitle" lang="zh" hidden></span>
     <div class="utilities">
+      <button id="settings" popovertarget="preferences"></button>
       <button id="sound"></button>
       <button id="language"></button>
     </div>
   </header>
+  <section id="preferences" popover="auto">
+    <label><span id="qualityTitle"></span>
+      <select id="grade">
+        <option value="auto"></option><option value="ultra"></option><option value="high"></option>
+        <option value="balanced"></option><option value="eco"></option>
+      </select>
+    </label>
+    <label><span id="navigationTitle"></span>
+      <select id="navigation"><option value="flight"></option><option value="orbit"></option></select>
+    </label>
+    <p id="navigationHelp"></p>
+    <label><span id="freezeTitle"></span><input id="freeze" type="checkbox"></label>
+    <div id="preferenceActions"><button id="showAlbum"></button><button id="metrics"></button></div>
+  </section>
+  <aside id="telemetry" hidden>
+    <pre></pre>
+    <button id="copyStats"></button><button id="hideStats"></button>
+  </aside>
   <dialog id="info">
     <form method="dialog"><button id="closeInfo"></button></form>
     <h2></h2><p></p><div id="sources"></div>

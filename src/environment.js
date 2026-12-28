@@ -69,7 +69,7 @@ function prepare(model,night){
 }
 
 // Local axes matter: a scull crosses the water bow first, never sliding sideways.
-function wildlife(model,movers){
+function wildlife(model,movers,shadowMotion){
   const up=new T.Vector3(0,1,0),pitchAxis=new T.Vector3(0,0,1)
   for(const obj of model.children){
     const name=obj.name
@@ -79,6 +79,7 @@ function wildlife(model,movers){
     const phase=p.x*.81+p.z*.73
     if(name.startsWith('Boat_')){
       const extent=/^Boat_(Reach|Barge)/.test(name)?13.42:/^Boat_(Willow|SuPainted)/.test(name)?3.87:1.13
+      shadowMotion.push(new T.Sphere(p,9+extent))
       movers.push(t=>{
         obj.position.copy(p).addScaledVector(forward,extent*sin(t*.09+p.z))
         obj.position.y+=sin(t*1.25+p.x)*.012
@@ -218,7 +219,7 @@ function weather(id,tick){
   return points
 }
 
-export function environment(id,scene,model,sun,view,photo,ripples,fields,handheld){
+export function environment(id,scene,model,sun,view,photo,ripples,fields,settings){
   const night=id==='pools'||id==='moon',colors=palette[id],clock={value:0}
   scene.fog=new T.FogExp2(colors[1],colors[7])
   scene.background=new T.Color(colors[1])
@@ -231,16 +232,17 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
   key.position.copy(keyVector).add(key.target.position)
   key.castShadow=true
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:620})
-  key.shadow.mapSize.setScalar(handheld?2048:4096)
+  key.shadow.mapSize.setScalar(settings.shadowSize)
   key.shadow.bias=-.000022
   key.shadow.normalBias=.016
   key.shadow.radius=1.6
-  const water=lake(id,colors,sun,ripples,view.angles.find(([name])=>name==='花港观鱼'),model)
+  const water=lake(id,colors,sun,ripples,view.angles.find(([name])=>name==='花港观鱼'),model,settings)
   surfaceDetails(model,clock)
   applyCavity(model)
   const penumbra=groundLight(model,id,sun,water.surface)
   const movers=prepare(model,night)
-  wildlife(model,movers)
+  const shadowMotion=[]
+  wildlife(model,movers,shadowMotion)
   const perform=gestures(model,id,view.visitors,fields)
   const parade=id==='su'?procession(model):null
   const releaseCloth=dress(model,view.cloth,fields,clock)
@@ -264,6 +266,9 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
     }
   }
   const sky=skyDome(scene,colors,sun,night,clock,photo,view)
+  // HDR sampling still works in WebGL2 without float colour attachments,
+  // but assigning a lighting probe would make Three bake an RGBA16F PMREM.
+  if(!settings.floatTargets)scene.environment=null
   const lampBands=new Set()
   if(id==='leifeng')model.traverse(obj=>{if(obj.material?.name==='galleryLamp')lampBands.add(obj.material)})
   scene.add(model,sky,key,key.target,fill,water.surface)
@@ -274,9 +279,8 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
   }
   // Fixed sunlight: only clear and redraw the area swept by moving casters.
   // The shadow texture keeps the full static surroundings between frames.
-  const shadowMotion=[]
   for(const obj of model.children){
-    const reach=obj.name.startsWith('Boat_')?9:/^(Bird|Duck|Perch)/.test(obj.name)?2.4:
+    const reach=/^(Bird|Duck|Perch)/.test(obj.name)?2.4:
       obj.name.startsWith('Person_')?2.3:obj.name==='JingciStriker'?7:0
     if(reach)shadowMotion.push(new T.Sphere(obj.position.clone(),reach))
   }
@@ -286,16 +290,36 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
   const yingbo=vec(target)
   const jinsha=stations.get('玉带晴虹')
   const renfeng=stations.get('仁风亭')
-  let shadowZone='',filming=false,refresh=true
+  let shadowZone='',filming=false,refresh=true,dirtyRegion=true
+  // Compaction runs before Three's shadow pass. Publish the new frustum
+  // immediately so a cut can keep just its actual off-camera casters.
+  function anchorSun(camera){
+    const shadow=key.shadow
+    shadow.camera._reversedDepth=camera.reversedDepth
+    shadow.camera.updateProjectionMatrix()
+    key.updateMatrixWorld()
+    key.target.updateMatrixWorld()
+    shadow.updateMatrices(key)
+    refresh=true
+    return true
+  }
   function updateShadow(renderer,camera){
     const shadow=key.shadow
     shadow.bias=camera.reversedDepth?.000022:-.000022
-    if(!shadow.map||refresh||id==='leifeng'){
+    if(!shadow.map||refresh||renderer.shadowMap.needsUpdate){
       if(shadow.map)shadow.map.scissorTest=false
       renderer.shadowMap.needsUpdate=true
       refresh=false
+      dirtyRegion=true
       return
     }
+    // Motion envelopes cover the entire route. Their projected rectangle
+    // stays fixed until a full refresh (sun, locality, resolution or LOD).
+    if(!dirtyRegion){
+      renderer.shadowMap.needsUpdate=shadow.map.scissorTest
+      return
+    }
+    dirtyRegion=false
     area.makeEmpty()
     for(const sphere of shadowMotion){
       if(!shadow.getFrustum().intersectsSphere(sphere))continue
@@ -315,6 +339,8 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
   }
   return {
     shadow:key.shadow,
+    get targetBytes(){return water.targetBytes+8*key.shadow.mapSize.x*key.shadow.mapSize.y},
+    get reflections(){return water.reflections},
     advance(time,dt,camera,progress,preset){
       filming=!preset
       clock.value=time
@@ -335,12 +361,13 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
         const atShore=camera.position.z>308
         const zone=atShore?'bridge':'hill'
         key.target.position.set(atShore?-15:-25,atShore?4:28,atShore?325:-208)
-        key.position.copy(key.target.position).add(keyVector)
-        if(zone===shadowZone)return false
+        projected.copy(key.target.position).add(keyVector)
+        if(zone===shadowZone&&projected.equals(key.position))return false
+        key.position.copy(projected)
         shadowZone=zone
-        return true
+        return anchorSun(camera)
       }
-      if(!parade)return false
+      if(!parade)return !key.shadow.map&&anchorSun(camera)
       parade(time,dt,progress,preset)
       // Re-anchor the orthographic sun only on a change of locality. Never
       // follow the dolly pixel-for-pixel; that makes the shadows swim.
@@ -348,13 +375,11 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
         camera.position.z < -1250?'jinsha':camera.position.z>91?'carp':'yingbo'
       if(zone===shadowZone)return false
       shadowZone=zone
-      refresh=true
       span=zone==='jinsha'?121:44
       Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
-      key.shadow.camera.updateProjectionMatrix()
       key.target.position.copy(zone==='yingbo'?yingbo:zone==='jinsha'?jinsha:zone==='carp'?stations.get('花港观鱼'):renfeng)
       key.position.copy(key.target.position).add(keyVector)
-      return true
+      return anchorSun(camera)
     },
     prepare(renderer,camera,modern){
       for(const obj of today)obj.visible=modern
@@ -362,9 +387,17 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,handhel
       // Refresh with precisely the cast that is about to be photographed;
       // its reflection and the principal image share one shadow pass.
       updateShadow(renderer,camera)
-      water.prepare(renderer,scene,camera,clock.value,filming)
+      water.prepare(renderer,scene,camera,clock.value,filming,modern)
     },
-    resize:water.resize,
+    resize(w,h){
+      water.resize(w,h)
+      const shadow=key.shadow,n=settings.shadowSize
+      if(shadow.mapSize.x!==n){
+        shadow.mapSize.setScalar(n)
+        shadow.map?.setSize(n,n)
+        refresh=true
+      }
+    },
     dispose(){
       key.shadow.dispose()
       photo.dispose();water.dispose();penumbra?.dispose();releaseCloth();release(scene)

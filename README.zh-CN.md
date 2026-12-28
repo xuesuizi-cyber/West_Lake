@@ -44,7 +44,9 @@
 
 </details>
 
-八景共设 **50 个取景机位**。拖动环视，滚轮或双指缩放，<kbd>WASD</kbd> 移动，<kbd>Q</kbd> / <kbd>E</kbd> 下降或上升。选择「返回运镜」继续跟随镜头。
+八景共设 **50 个取景机位**。拖动转头，右键平移，滚轮或双指缩放。<kbd>WASD</kbd> 移动，<kbd>Q</kbd> / <kbd>E</kbd> 下降或上升，按住 <kbd>Shift</kbd> 疾跑。在游览设置中选择「环绕观察」可绕景物旋转。选择「返回运镜」继续跟随镜头。
+
+画质默认自动调节。游览设置里也可以手动选档、在暂停时冻结画面、查看性能统计，或直接浏览 18 张高清画面，无需 WebGL。当图形上下文丢失时，可选择「安全重试」降低资源预算并恢复机位。浏览器存储可用时，已完成的文件和保存的分段可以复用。
 
 ## 本地运行
 
@@ -58,7 +60,7 @@ npm run assets
 npm run dev
 ```
 
-打开 Vite 输出的本地地址即可。首次准备完整网站需要下载约 **2.85 GB** 资源。线上访客按场景加载，浏览器会在存储空间允许时复用已下载的文件。建议使用桌面浏览器；部分移动端 WebKit 环境连续切换大型场景时可能重新加载页面。
+打开 Vite 输出的本地地址即可。首次准备完整网站需要下载约 **3.16 GB** 资源。线上访客按场景加载，浏览器会在存储空间允许时复用已下载的文件。建议使用桌面浏览器；部分移动端 WebKit 环境连续切换大型场景时可能重新加载页面。
 
 ## 按需下载资源
 
@@ -69,14 +71,14 @@ Git 仓库包含代码、地图、音频、字体和预览图。完整素材存�
 | `npm run assets` | 网页场景、分级贴图、人物纹理分块和天空环境贴图 |
 | `npm run assets -- blender` | 八个 `.blend` 工程、美术原件、材质和天空环境贴图 |
 | `npm run assets -- renders` | 18 张 3840 × 2160 的 WebGL 原尺寸画面 |
-| `npm run assets -- all` | 全部六个资源包，共用的天空贴图只下载一次 |
+| `npm run assets -- all` | 全部九个资源包，共用的天空贴图只下载一次 |
 
 拉取代码更新或下载中断后，重新运行同一条命令即可。校验一致的资源包会跳过。更新前请备份手工修改过的素材。离线安装时，将环境变量 `WEST_LAKE_ASSETS` 指向存放 `.tar` 包的本地目录。
 
 <details>
 <summary><strong>维护与发布新版本</strong></summary>
 
-先安装全部六个资源包。修改素材后，使用新版本号执行 `npm run assets:pack -- v1.1.0`，把更新后的 `assets.json` 与代码一起提交，再把 `work/releases/` 中本次新生成的归档上传到对应的 GitHub Release。未变化的包仍指向原版本，请保留旧版发布文件。
+先安装全部资源包。导出场景后，将 `BASISU` 指向 Basis Universal 编码器，运行 `npm run detail` 生成分区几何和 KTX2 贴图。使用未用过的版本号执行 `npm run assets:pack -- v2.1.0`，把清单与代码一起提交，将 `work/releases/` 内新生成的包上传到同名 GitHub Release 草稿。在 `main` 上运行「Publish verified asset draft」工作流并填写版本号。未变化的包仍指向原版本，请保留旧版发布文件。
 
 </details>
 
@@ -90,6 +92,7 @@ Git 仓库包含代码、地图、音频、字体和预览图。完整素材存�
 npm run assets -- all
 npm run models -- willow
 npm run export
+npm run detail
 npm run build
 ```
 

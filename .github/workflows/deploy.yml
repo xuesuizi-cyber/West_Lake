@@ -1,0 +1,102 @@
+name: Website
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['*.md', 'docs/**', 'previews/**']
+  push:
+    branches: [main]
+    paths-ignore: ['*.md', 'docs/**', 'previews/**']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Deploy main or switch to the preceding release
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+        required: true
+  workflow_call:
+    inputs:
+      action:
+        type: string
+        default: deploy
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.action != 'rollback')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      ready: ${{ steps.assets.outputs.ready }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Check sources and web pack availability
+        id: assets
+        run: |
+          find src tools -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+          node --check vite.config.js
+          python3 -I tools/ci-release.py ready
+          python3 -I tools/ci-test.py
+          node --test tests/*.mjs
+      - if: steps.assets.outputs.ready == 'true'
+        run: |
+          npm run assets
+          npm run build
+          python3 -I tools/deploy.py bundle "$RUNNER_TEMP/site"
+      - if: steps.assets.outputs.ready == 'false' && github.event_name == 'workflow_dispatch'
+        run: echo 'Publish the required assets before deploying.' >&2; exit 1
+      - if: github.event_name != 'pull_request' && steps.assets.outputs.ready == 'true'
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site/
+          if-no-files-found: error
+          retention-days: 1
+
+  production:
+    needs: build
+    if: >-
+      always() && !cancelled() && github.repository == 'xuesuizi-cyber/West_Lake' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      ((inputs.action == 'rollback' && needs.build.result == 'skipped') ||
+       (needs.build.result == 'success' && needs.build.outputs.ready == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    environment: production
+    concurrency:
+      group: westlake-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/deploy.py
+            /ops/deploy.py
+      - if: inputs.action != 'rollback'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/site
+      - name: Transfer, switch and verify both HTTPS sites
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WESTLAKE_KEY: ${{ secrets.WESTLAKE_KEY }}
+          WESTLAKE_HOST: ${{ vars.WESTLAKE_HOST }}
+          WESTLAKE_PORT: ${{ vars.WESTLAKE_PORT }}
+          WESTLAKE_HOST_KEY: ${{ vars.WESTLAKE_HOST_KEY }}
+          ACTION: ${{ inputs.action || 'deploy' }}
+        run: python3 -I tools/deploy.py "$ACTION" "$RUNNER_TEMP/site"

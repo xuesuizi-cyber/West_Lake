@@ -1,38 +1,42 @@
-// Reuse content-addressed resources across releases. Never prefetch unvisited scenes.
+// Keep older content hashes: a tab running the previous bundle may still
+// need them. The page trims scene data on quota pressure, never at activation.
 const bucket = 'west-lake-resources'
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
-self.addEventListener('activate', event => event.waitUntil((async () => {
-  const cache = await caches.open(bucket)
-  for (const request of await cache.keys()) {
-    const {pathname,search} = new URL(request.url)
-    if (pathname !== '/' && !assets.has(pathname+search)) await cache.delete(request)
-  }
-  await self.clients.claim()
-})()))
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== location.origin || request.headers.has('X-Lake-Asset')) return
+  // The streaming reader validates and stores its own bodies. Never tee them
+  // here or serve a complete cached response to a Range request.
+  if (request.method !== 'GET' || url.origin !== location.origin || request.headers.has('X-Lake-Asset') || request.headers.has('Range')) return
   const page = request.mode === 'navigate' && url.pathname === '/'
-  if (!page && !assets.has(url.pathname + url.search)) return
+  const current = assets.has(url.pathname + url.search)
+  if (!page && !current && !url.pathname.startsWith('/assets/') && !url.searchParams.has('v')) return
   let stored
-  const result = (async()=>{
-    const cache = await caches.open(bucket)
-    if (!page) {
-      const hit = await cache.match(request)
-      if (hit) return hit
+  const result = (async () => {
+    let cache
+    try {
+      cache = await caches.open(bucket)
+      if (!page) {
+        const hit = await cache.match(request)
+        if (hit) return hit
+      }
+    } catch {
+      // Storage is optional, including when permissions change mid-session.
+      cache = null
     }
     let response
-    try { response = await fetch(request) } catch (error) {
-      if (page) return await cache.match('/') || Response.error()
+    try {
+      response = await fetch(request)
+    } catch (error) {
+      if (page && cache) return await cache.match('/') || Response.error()
       throw error
     }
-    if (response.ok && !response.redirected && response.status === 200) {
-      const copy=response.clone()
-      stored=cache.put(page ? '/' : request, copy).catch(e=>console.warn('Storage unavailable:',e.message))
+    if (cache && (page || current) && response.status === 200 && !response.redirected) {
+      stored = cache.put(page ? '/' : request, response.clone()).catch(() => {})
     }
     return response
   })()
-  event.waitUntil(result.then(()=>stored))
+  event.waitUntil(result.then(() => stored, () => {}))
   event.respondWith(result)
 })

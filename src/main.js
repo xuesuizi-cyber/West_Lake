@@ -13,6 +13,10 @@ import book from '@phosphor-icons/core/regular/book-open.svg?raw'
 import info from '@phosphor-icons/core/regular/info.svg?raw'
 import close from '@phosphor-icons/core/regular/x.svg?raw'
 import camera from '@phosphor-icons/core/regular/camera.svg?raw'
+import sliders from '@phosphor-icons/core/regular/sliders-horizontal.svg?raw'
+import images from '@phosphor-icons/core/regular/images.svg?raw'
+import speedometer from '@phosphor-icons/core/regular/speedometer.svg?raw'
+import {grades,preferences} from './quality.js'
 
 const $=s=>document.querySelector(s)
 const css=document.documentElement.style
@@ -22,10 +26,22 @@ for(const family of ['brush','garamond','serif-sc']){
   const font=new FontFace(family,`url('${__art__[family+'.woff2']}')`,{display:'swap'})
   document.fonts.add(font);font.load()
 }
-let zh=localStorage.language==='zh', sound=false, filter=0, touring=false
+const setting=(key,value)=>preferences('localStorage',key,value)
+const session=(key,value)=>preferences('sessionStorage','lake:'+key,value)
+let zh=setting('language')==='zh', sound=false, filter=0, touring=false
 let current, view, mode, timer, guideTimer, noteHidden=false, request
 let verseIndex=0, storyPinned=false, chapterTime=0, heritage=false
 let selectedAngle=-1
+let stats={},failure,phase,retained,photoIndex=0,safeLimit=3,losses=0,started=0
+const grade=$('#grade'),navigation=$('#navigation')
+const freeze=$('#freeze')
+freeze.checked=setting('lake-freeze')==='yes'
+grade.value=setting('lake-grade')||'auto'
+if(!grade.value)grade.value='auto'
+navigation.value=setting('lake-navigation')==='orbit'?'orbit':'flight'
+const gallery=['su','su-p0','willow','willow-pond','lotus','lotus-p0','pools','leifeng','leifeng-borrow','leifeng-p0','leifeng-wide','nanping','nanping-p0','nanping-prayer','moon','moon-library','snow','snow-pavilion']
+const telemetry=$('#telemetry')
+telemetry.hidden=!new URLSearchParams(location.search).has('stats')
 const seasons=[['All views','全景'],['Spring','春'],['Summer','夏'],['Autumn','秋'],['Winter','冬']]
 // The Song painter looked west: south is left, north is right. Markers follow the scroll, not Mercator.
 const coordinates=[[35,35],[33.5,71],[56.5,32],[51,58],[16,60],[10,33],[73.5,52],[90.5,70]]
@@ -116,7 +132,7 @@ function playback(){
   button('roam',compass,mode==='roam'?tr('Return to film','返回运镜'):tr('Free roam','自主漫游'),true)
   $('#roam').setAttribute('aria-pressed',mode==='roam')
   $('#details').setAttribute('aria-pressed',!$('article').hidden)
-  $('#guide').textContent=tr('Drag to orbit · Pinch to zoom · WASD to move · Q / E to descend or rise','拖动环视 · 双指或滚轮缩放 · WASD 移动 · Q 下降 / E 上升')
+  $('#guide').textContent=$('#navigationHelp').textContent
   document.body.classList.toggle('roaming',mode==='roam')
   if(mode!=='roam')$('#guide').hidden=true
   $('#shortTitle').textContent=current.zh
@@ -138,7 +154,9 @@ $('#guidebook').onclick=()=>{
 }
 function drawScene(){
   button('back',prev,tr('Lake map','返回画卷'),true)
-  button('retry',replay,tr('Try again','重试'),true)
+  button('retry',replay,safeLimit<3?tr('Retry safely','安全重试'):tr('Try again','重试'),true)
+  button('stillView',images,tr('View stills','高清图册'),true)
+  button('diagnose',speedometer,tr('Details','诊断'),true)
   button('details',book,tr('Story','掌故'))
   button('previous',prev,tr('Previous view','上一景'))
   button('next',next,tr('Next view','下一景'))
@@ -158,12 +176,33 @@ function drawScene(){
   $('#note img').alt=tr('Three Pools Mirroring the Moon, reverse of the 2019 Chinese one-yuan note','2019 年版人民币一元纸币背面图样：三潭印月')
   $('figcaption').textContent=tr('West Lake on the one-yuan note · 2019','一元人民币背面的西湖 · 2019 年版')
   playback()
+  if(mode==='album')photoLabels()
+}
+function menu(){
+  button('settings',sliders,tr('Viewing settings','游览设置'))
+  button('metrics',speedometer,tr('Performance','性能统计'),true)
+  button('showAlbum',images,tr('View stills','高清图册'),true)
+  button('hideStats',close,tr('Close','关闭'))
+  button('copyStats','',tr('Copy diagnostics','复制诊断'),true)
+  $('#qualityTitle').textContent=tr('Quality','画质')
+  $('#navigationTitle').textContent=tr('Free roam','漫游方式')
+  $('#freezeTitle').textContent=tr('Freeze motion when paused','暂停时冻结动态效果')
+  const labels=tr(['Automatic','Ultra','High','Balanced','Eco'],['自动','极致','高清','均衡','节能'])
+  for(const option of grade.options)option.textContent=labels[option.index]
+  const ways=tr(['Free flight','Orbit'],['自由飞行','环绕观察'])
+  for(const option of navigation.options)option.textContent=ways[option.index]
+  $('#navigationHelp').textContent=(navigation.value==='orbit'?tr('Drag to orbit','拖动环绕'):tr('Drag to look around','拖动转头'))+
+    tr(' · Right drag to pan · Scroll or pinch to zoom · WASD to move · Hold Shift to sprint · Q / E down or up',' · 右键平移 · 滚轮或双指缩放 · WASD 移动 · 按住 Shift 疾跑 · Q 下降 / E 上升')
+  $('#showAlbum').hidden=mode==='album'
+  grade.disabled=!!current&&(mode==='loading'||mode==='render')
+  showStats()
 }
 function render(){
   document.documentElement.lang=zh?'zh-CN':'en'
   button('language','',tr('中文','English'),true)
   button('sound',sound?volume:mute,sound?tr('Mute','关闭声音'):tr('Enable sound','开启声音'))
   button('closeInfo',close,tr('Close','关闭'))
+  menu()
   if(current)drawScene();else drawMap()
 }
 function poem(){
@@ -181,21 +220,69 @@ $('#poetry').onanimationend=e=>{
   poem()
 }
 function loadingText(){
-  const opening=mode==='render'
   const failed=mode==='error'
-  const label=failed?tr('Unable to open this view. Check your connection and WebGL support.','无法打开此景，请检查网络和 WebGL 支持。'):opening?tr('Drawing the first frame','正在绘制首帧'):tr('Loading the landscape','正在铺展画卷')
+  const labels={
+    offline:['Offline. Waiting to reconnect…','网络已断开，正在等候重连…'],
+    retry:['Connection interrupted. Resuming…','连接中断，正在续传…'],
+    decode:['Unpacking the scene','正在解码场景'],
+    setup:['Preparing the landscape','正在布置场景'],
+    compile:['Preparing light and shadow','正在准备光影'],
+    render:['Drawing the first frame','正在绘制首帧'],
+    ready:['Ready','就绪'],
+    HTTP:failure?.status===404?['A scene file is missing. Check for an update.','此景缺少资源，请检查更新。']:['The server could not deliver a scene file.','服务器暂时无法提供此景的资源。'],
+    NETWORK:['Connection lost. Retry to resume.','网络中断，可从已保存的进度继续。'],
+    TIMEOUT:['Download stalled. Retry to resume.','下载超时，可继续传输。'],
+    OFFLINE:['Reconnect to continue the download.','恢复网络连接后可继续下载。'],
+    INTEGRITY:['A file was damaged in transit. Retry to replace it.','文件校验失败，重试将重新获取损坏的文件。'],
+    DECODE:['A scene file could not be decoded.','场景资源解码失败。'],
+    CONTEXT:['3D rendering stopped. Try a lower setting or open the gallery.','图形上下文已丢失，可降低画质重试或浏览图册。'],
+    RENDER:['Could not draw the view. Try a lower setting.','画面绘制失败，可降低画质重试。'],
+    WEBGL:['This browser cannot start WebGL 2. The gallery is still available.','浏览器无法启动 WebGL 2，仍可浏览图册。'],
+    MODULE:['Could not load the 3D viewer. Check your connection.','三维查看器下载失败，请检查网络。'],
+    SCENE:['Could not prepare this scene. See details below.','场景初始化失败，可查看诊断信息。']
+  }
+  const label=tr(...(failed?(labels[failure.code]||labels.SCENE):(labels[phase]||['Loading the landscape','正在铺展画卷'])))
   $('.load-meter p').textContent=label
   $('#poetry').hidden=failed
   $('#loadProgress').setAttribute('aria-label',label)
   $('#loadProgress').hidden=$('#percentage').hidden=failed
-  $('#loading').classList.toggle('rendering',opening)
-  $('#retry').hidden=!failed
+  $('#loading').classList.toggle('rendering',mode==='render')
+  $('#recovery').hidden=$('#retry').hidden=!failed
 }
-function received(loaded,total){
-  const fraction=loaded/total
-  $('#loadProgress').value=fraction
-  $('#percentage').value=`${Math.floor(fraction*100)}%`
-  if(loaded===total&&mode!=='render'){mode='render';loadingText()}
+function received(loaded,total,step='network',extra={}){
+  const stages={setup:.88,compile:.93,render:.98,ready:1}
+  const next=step==='network'&&loaded===total?'decode':step
+  if(phase!==next){
+    phase=next
+    if(next in stages||next==='decode')mode='render'
+    loadingText()
+  }
+  const fraction=stages[next]??Math.min(1,loaded/Math.max(1,total))*.85
+  const progress=$('#loadProgress')
+  if(!loaded||fraction>progress.value){
+    progress.value=fraction
+    $('#percentage').value=`${Math.floor(fraction*100)}%`
+  }
+  if(extra.attempt)stats.attempt=extra.attempt
+  if(!telemetry.hidden)showStats()
+}
+function showStats(){
+  if(telemetry.hidden)return
+  const mb=bytes=>((bytes||0)/1048576).toFixed(1)
+  const s=stats,geo=s.geometry
+  const rows=[`West Lake  ${__build__}  ·  ${current?.id||'map'}  ·  ${mode==='error'?failure.code:mode==='album'?'gallery':current?phase:'map'}`]
+  if(s.tier!=null)rows.push(`${grades[s.tier]}  ${s.width||0} × ${s.height||0}  ${s.fps||0} FPS`,
+    `Frame ${s.frameMs?.toFixed(1)||'–'} ms   GPU ${s.gpuMs?.toFixed(1)||'–'} ms`,
+    `Draws ${s.calls||0}   Triangles ${s.triangles||0}`,`Textures ${s.textures||0}   Mip budget ${s.textureMiB||0} MiB`,
+    `Targets ≈ ${mb(s.targetBytes)} MiB`)
+  if(geo)rows.push(`LOD ${geo.resident}/${geo.pages}   ${mb(geo.bytes)} MiB   Pending ${geo.queued}`)
+  if(s.detail)rows.push(`Mip +${mb(s.detail.bytes)} MiB   KTX2 ${s.detail.compressed}   Sky ${s.detail.skyWidth}px`)
+  if(s.networkBytes)rows.push(`Transfer avg ${(s.networkBytes/1048576/Math.max(.001,(performance.now()-started)/1000)).toFixed(1)} MiB/s`)
+  if(current)rows.push(`Network ${mb(s.networkBytes)} MiB   Retries ${s.retries||0}`,
+    `Cache ${mb(s.cacheBytes)} MiB   Hits ${s.hits||0}`,`Resumed ${mb(s.resumedBytes)} MiB   Evicted ${s.evictions||0}`,
+    `First frame ${s.firstFrame?Math.round(s.firstFrame)+' ms':'–'}`)
+  if(failure)rows.push(`${failure.stage} · ${failure.code} ${failure.status||''}`,failure.file)
+  $('#telemetry pre').textContent=rows.join('\\n')
 }
 function go(i){location.hash=stories[(i+stories.length)%stories.length].id}
 function stopTour(){clearTimeout(timer);touring=false}
@@ -241,15 +328,87 @@ function toggle(){
   }
   playback()
 }
-function home(){stopTour();location.hash=''}
-async function navigate(){
-  request?.abort()
+let inAlbum=false,stableTimer
+function home(){stopTour();inAlbum=false;location.hash=''}
+function focusCanvas(){if(view)$('#lake').focus({preventScroll:true})}
+function photoLabels(){
+  button('prevPhoto',prev,tr('Previous photograph','上一幅'))
+  button('nextPhoto',next,tr('Next photograph','下一幅'))
+  button('open3d',compass,tr('Open 3D','进入三维'),true)
+  button('albumStory',book,tr('Story','掌故'))
+  $('#photoLabel').textContent=`${current.zh} · ${photoIndex+1} / ${gallery.length}`
+  $('#album img').alt=`${current.zh} · ${current.en}`
+}
+function photo(){
+  photoLabels()
+  const image=$('#album img')
+  image.onerror=()=>{$('#photoLabel').textContent=tr('Image unavailable','图片暂时不可用')}
+  image.src=__art__[`gallery/${gallery[photoIndex]}.webp`]
+}
+function turn(delta){
+  photoIndex=(photoIndex+delta+gallery.length)%gallery.length
+  const id=gallery[photoIndex].split('-')[0]
+  if(id===current.id)photo()
+  else location.hash=id
+}
+function openAlbum(){
+  inAlbum=true;stopTour();$('#preferences').hidePopover()
+  if(!current){photoIndex=0;go(0);return}
+  if(view)retained=view.snapshot()
+  photoIndex=gallery.indexOf(current.id)
+  navigate(true)
+}
+function closeView(){
+  clearTimeout(timer);clearTimeout(guideTimer);clearTimeout(stableTimer)
+  request?.abort();view?.close();view=null
   $('#viewpoints').hidePopover()
-  selectedAngle=-1;$('#focusName').hidden=true
+  $('#preferences').hidePopover()
+  $('#focusName').hidden=$('#guide').hidden=true
+}
+function failed(error){
+  if(!current||request.signal.aborted)return
+  if(view)retained=view.snapshot()
+  const code=typeof error.code==='string'?error.code:phase==='module'?'MODULE':phase==='render'||phase==='compile'||phase==='ready'?'RENDER':'SCENE'
+  failure={code,status:error.status,stage:phase,file:error.url?.split('?')[0].split('/').pop()||''}
+  const gpu=['CONTEXT','RENDER','WEBGL'].includes(code)
+  if(gpu){
+    ++losses
+    safeLimit=losses>1?0:Math.max(0,(view?.settings.tier??stats.tier??2)-1)
+    session('losses:'+current.id,String(losses))
+  }
+  closeView();stopTour();session('opening',null)
+  if(gpu)$('#lake').replaceWith($('#lake').cloneNode(false))
+  if(gpu&&losses>=3){openAlbum();return}
+  mode='error'
+  document.body.classList.remove('ready','roaming')
+  $('#eras').hidden=$('#note').hidden=$('#guide').hidden=true
+  $('#loading').hidden=false
+  render()
+}
+async function navigate(retrying=false){
+  if(request)session('opening',null)
+  closeView()
+  selectedAngle=-1
   request=new AbortController()
   const {signal}=request
-  clearTimeout(timer);clearTimeout(guideTimer);view?.close();view=null
+  const previous=current
   current=stories.find(s=>s.id===location.hash.slice(1))
+  if(!retrying||current!==previous){
+    retained=null
+    losses=current?Number(session('losses:'+current.id))||0:0
+    if(current&&session('opening')===current.id){
+      ++losses
+      session('losses:'+current.id,String(losses))
+      session('opening',null)
+    }
+    safeLimit=losses>1?0:losses?1:3
+    if(losses>=3)inAlbum=true
+  }
+  if(!current)inAlbum=false
+  failure=null;stats={};phase='module';started=performance.now()
+  document.body.classList.toggle('in-album',inAlbum)
+  $('#album').hidden=!inAlbum
+  if(!inAlbum)$('#album img').removeAttribute('src')
   document.body.classList.toggle('inside',!!current)
   document.body.classList.remove('ready','roaming')
   $('#stage').hidden=$('#back').hidden=!current
@@ -260,9 +419,17 @@ async function navigate(){
   noteHidden=storyPinned=heritage=false;chapterTime=0;verseIndex=0
   $('#poetry').replaceChildren()
   setSound(sound,current?.id||'map')
-  mode='loading';render()
+  mode=inAlbum?'album':'loading';render()
   if(!current){stopTour();return}
-  received(0,1)
+  if(inAlbum){
+    stopTour()
+    if(gallery[photoIndex].split('-')[0]!==current.id)photoIndex=gallery.indexOf(current.id)
+    $('#loading').hidden=$('article').hidden=true
+    $('#shortTitle').hidden=false
+    document.body.classList.add('ready')
+    photo();return
+  }
+  received(0,1,'module')
   const marker=$(`#places [data-id="${current.id}"]`)
   if(marker&&!marker.hidden){
     const area=$('#places')
@@ -271,22 +438,43 @@ async function navigate(){
   $('#loading').hidden=false
   $('article').hidden=false
   if(current.id==='pools')$('#note img').src=__art__['yuan.png']
-  const valid=()=>!signal.aborted
+  const fail=err=>{if(!signal.aborted){console.error(err);failed(err)}}
   try{
-    const [{loadView}]=await Promise.all([import('./viewer.js'),new Promise(resolve=>setTimeout(resolve,reduced?0:750))])
-    if(!valid())return
-    const active=await loadView(current.id,$('#lake'),signal,progress,roam,received)
-    if(!valid())return
-    view=active;mode=reduced&&!touring?'pause':'play'
-    progress(0);playback();$('#loading').hidden=true
+    const {loadView}=await import('./viewer.js')
+    if(signal.aborted)return
+    const report=(loaded,total,step,extra)=>{
+      if(signal.aborted)return
+      if(step==='setup'||step==='decode'||loaded===total&&step==='network')session('opening',current.id)
+      received(loaded,total,step,extra)
+    }
+    const active=await loadView(current.id,$('#lake'),signal,progress,roam,report,{
+      stats,grade:grade.value,limit:safeLimit,navigation:navigation.value,resume:retained,fail,tick:showStats,frozen:()=>freeze.checked
+    })
+    if(signal.aborted){active?.close();return}
+    view=active
+    stats.firstFrame=performance.now()-started
+    mode=retained?(retained.auto?(retained.playing?'play':'pause'):'roam'):reduced&&!touring?'pause':'play'
+    progress(retained?.progress||0)
+    if(mode==='roam'){
+      $('article').hidden=true
+      $('#eras').hidden=current.id!=='su'
+      selectedAngle=view.angles.findIndex(([name])=>name===retained.angle)
+      $('#note').hidden=retained.angle!=='一元之景'
+      eraState(retained.era>=.5?1:0)
+    }
+    retained=null
+    menu();playback();$('#loading').hidden=true
     document.body.classList.add('ready')
     if(mode==='play')view.play()
-  }catch(err){
-    if(valid()){console.error(err);mode='error';drawScene()}
-  }
+    if(!$('#preferences').matches(':popover-open'))focusCanvas()
+    stableTimer=setTimeout(()=>{
+      session('opening',null)
+      session('losses:'+current.id,null)
+    },15000)
+  }catch(err){fail(err)}
 }
 $('#about').onclick=()=>$('#info').showModal()
-$('#language').onclick=()=>{zh=!zh;localStorage.language=zh?'zh':'en';render()}
+$('#language').onclick=()=>{zh=!zh;setting('language',zh?'zh':'en');render()}
 $('#sound').onclick=()=>{sound=!sound;setSound(sound,current?.id||'map');render()}
 $('#places').onclick=e=>{const el=e.target.closest('button');if(el)location.hash=el.dataset.id}
 $('#seasons').onclick=e=>{const el=e.target.closest('button');if(el){filter=+el.dataset.index;drawMap();$('#seasons [aria-pressed=true]').focus({preventScroll:true})}}
@@ -295,7 +483,7 @@ $('#back').onclick=home
 $('#previous').onclick=()=>go(index()-1)
 $('#next').onclick=()=>go(index()+1)
 $('#play').onclick=toggle
-$('#roam').onclick=()=>mode==='roam'?toggle():roam()
+$('#roam').onclick=()=>{if(mode==='roam')toggle();else roam();focusCanvas()}
 $('#viewpoints').onclick=e=>{
   const item=e.target.closest('button')
   if(!view||!item)return
@@ -307,30 +495,44 @@ $('#viewpoints').onclick=e=>{
   const chosen=view.angles[selectedAngle][0]
   $('#note').hidden=!(current.id==='pools'&&chosen==='一元之景')
   $('#eras').hidden=current.id!=='su'||!['千年同路','桃柳映波','桥上留影'].includes(chosen)
-  view.frame(selectedAngle)
+  view.frame(selectedAngle);focusCanvas()
   if(chosen==='桥上留影')eraState(1)
   playback()
   if(!reduced)$('#lake').animate([{opacity:.45},{opacity:1}],{duration:470,easing:'ease-out'})
 }
-// A context restored by WebKit no longer has the static vertex buffers.
-// Re-enter explicitly from the local immutable cache with a fresh canvas;
-// never auto-reload a page that the OS just put under memory pressure.
+// Static GPU buffers no longer have CPU copies. Restore from the verified
+// cache on a fresh canvas, never by reloading a failing page in a loop.
 $('#stage').addEventListener('webglcontextlost',event=>{
-  if(!current||event.target!==$('#lake'))return
-  request.abort()
-  stopTour()
-  view?.close();view=null
-  const fresh=event.target.cloneNode(false)
-  event.target.replaceWith(fresh)
-  mode='error'
-  document.body.classList.remove('ready','roaming')
-  $('#viewpoints').hidePopover()
-  $('#eras').hidden=$('#note').hidden=$('#guide').hidden=true
-  $('#loading').hidden=false
-  drawScene()
-  $('.load-meter p').textContent=tr('Graphics memory was released. Reopen the view from this device’s cache.','设备释放了图形内存，可从本机缓存重新打开此景。')
+  if(!current||event.target!==$('#lake')||inAlbum)return
+  failed({code:'CONTEXT'})
 },true)
-$('#retry').onclick=navigate
+window.addEventListener('pagehide',()=>session('opening',null))
+$('#retry').onclick=()=>navigate(true)
+$('#showAlbum').onclick=$('#stillView').onclick=openAlbum
+$('#nextPhoto').onclick=()=>turn(1)
+$('#prevPhoto').onclick=()=>turn(-1)
+$('#albumStory').onclick=()=>{$('article').hidden=!$('article').hidden}
+$('#open3d').onclick=()=>{inAlbum=false;losses=Math.min(losses,2);navigate(true)}
+$('#metrics').onclick=$('#diagnose').onclick=()=>{
+  $('#preferences').hidePopover()
+  telemetry.hidden=!telemetry.hidden;showStats()
+}
+$('#hideStats').onclick=()=>{telemetry.hidden=true;focusCanvas()}
+$('#copyStats').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('#telemetry pre').textContent);$('#copyStats').textContent=tr('Copied','已复制')}
+  catch{$('#copyStats').textContent=tr('Select the text to copy','请选中文字复制')}
+}
+freeze.onchange=()=>{setting('lake-freeze',freeze.checked?'yes':'no');view?.refresh()}
+grade.onchange=()=>{
+  setting('lake-grade',grade.value)
+  if(view)view.setQuality(grade.value)
+  else if(mode==='error')safeLimit=3
+}
+navigation.onchange=()=>{
+  setting('lake-navigation',navigation.value)
+  view?.setMode(navigation.value);menu()
+  if(view){roam();playback();$('#preferences').hidePopover();focusCanvas()}
+}
 $('#details').onclick=()=>{
   storyPinned=true
   $('article').hidden=!$('article').hidden
@@ -349,7 +551,7 @@ $('#eras').onclick=e=>{
     angles()
   }
   $('#guide').hidden=true
-  view.period(era)
+  view.period(era);focusCanvas()
   eraState(era)
 }
 $('#timeline').oninput=e=>{
@@ -357,13 +559,22 @@ $('#timeline').oninput=e=>{
   stopTour();const t=e.target.value/2400;view.seek(t);mode='pause';noteHidden=false;storyPinned=false;progress(t);playback()
 }
 window.addEventListener('keydown',e=>{
-  if(!current||$('#viewpoints').matches(':popover-open'))return
+  if(!current||$('#viewpoints').matches(':popover-open')||$('#preferences').matches(':popover-open'))return
   if(e.key==='Escape')home()
-  if(e.target.matches('input,a')||e.key===' '&&e.target.matches('button'))return
+  if(e.target.matches('input,a,select')||e.key===' '&&e.target.matches('button'))return
+  if(inAlbum){
+    if(e.key==='ArrowRight')turn(1)
+    if(e.key==='ArrowLeft')turn(-1)
+    return
+  }
   if(e.key===' '){e.preventDefault();toggle()}
   if(e.key==='ArrowRight')go(index()+1)
   if(e.key==='ArrowLeft')go(index()-1)
 })
-window.addEventListener('hashchange',navigate)
+window.addEventListener('hashchange',()=>navigate())
 navigate()
-if(import.meta.env.PROD && 'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
+if(import.meta.env.PROD && 'serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js?v='+__build__,{updateViaCache:'none'}).catch(error=>{
+    console.warn('Offline navigation unavailable:',error.message)
+  })
+}

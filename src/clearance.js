@@ -23,7 +23,7 @@ export function clearance(solids) {
     leave=Math.min(leave,last)
     return enter<=leave
   }
-  return (start,end)=>{
+  function constrain(start,end,slide=true){
     origin.copy(start);step.subVectors(end,start)
     // Slide the unused part of the request along the contacted plane.
     // At most three independent constraints can stop a 3-D translation.
@@ -43,9 +43,33 @@ export function clearance(solids) {
         if(axis===2)normal.set(0,sign,0)
       }
       if(hit===1){origin.add(step);break}
+      // Zoom and orbit must stop on their requested path rather than slide
+      // away from the subject. Back off along the ray, never past its start.
+      if(!slide){
+        end.copy(origin).addScaledVector(step,Math.max(0,hit-.0001/step.length()))
+        return false
+      }
       origin.addScaledVector(step,hit).addScaledVector(normal,.0001)
       step.multiplyScalar(1-hit).addScaledVector(normal,-step.dot(normal))
     }
     end.copy(origin)
+    return true
   }
+
+  // Distance to the nearest expanded solid, capped to the braking horizon.
+  // Query the same oriented volumes as the sweep, including roofs and decks.
+  constrain.distance=(point,limit)=>{
+    let best=limit*limit
+    for(const box of boxes){
+      const x=point.x-box.x,y=-point.z-box.y,z=point.y-box.z
+      if(Math.abs(x)>box.rx+limit||Math.abs(y)>box.ry+limit||Math.abs(z)>box.h+limit)continue
+      const a=Math.max(0,Math.abs(box.u*x+box.v*y)-box.a)
+      const b=Math.max(0,Math.abs(box.u*y-box.v*x)-box.b)
+      const h=Math.max(0,Math.abs(z)-box.h)
+      best=Math.min(best,a*a+b*b+h*h)
+      if(best===0)break
+    }
+    return Math.sqrt(best)
+  }
+  return constrain
 }

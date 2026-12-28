@@ -1,5 +1,6 @@
 import { BufferAttribute, DataArrayTexture, DataTexture, Frustum, LinearFilter, Matrix4, RGFormat, ShaderChunk, Sphere, SRGBColorSpace, Texture, Vector2, Vector3, Vector4 } from 'three'
 import pyramid from './visitorPages.json' with { type: 'json' }
+import { readResource } from './assets.js'
 
 const { actors, base, page, gutter } = pyramid
 const edge = page + 2 * gutter
@@ -79,7 +80,7 @@ function triangleStep(vertices) {
   return 3 * Math.max(1, Math.floor(vertices / 3 / 18000))
 }
 
-// The handheld renderer drops uploaded arrays. Keep only the exact corners
+// The renderer drops uploaded arrays. Keep only the exact corners
 // visited by score(), expanded in order, with the scans' original float precision.
 function sampleTriangles(geometry) {
   const { position, uv } = geometry.attributes
@@ -113,15 +114,10 @@ function score({ mesh, levels, sample }, camera, projection, frustum, size) {
   const depth = -bounds.center.applyMatrix4(camera.matrixWorldInverse).z
   if (focal * bounds.radius < 240 * (depth - bounds.radius)) return
   clip.multiplyMatrices(projection, mesh.matrixWorld)
-  const { position, uv } = sample || geometry.attributes
-  const indices = sample ? null : geometry.index?.array
-  const count = indices ? indices.length : position.count
-  const step = sample ? 3 : triangleStep(count)
+  const { position, uv } = sample
   const w = size.x / 2, h = size.y / 2
-  for (let i = 0; i < count; i += step) {
-    const ia = indices ? indices[i] : i
-    const ib = indices ? indices[i+1] : i+1
-    const ic = indices ? indices[i+2] : i+2
+  for (let ia = 0; ia < position.count; ia += 3) {
+    const ib = ia+1, ic = ia+2
     a.set(position.getX(ia), position.getY(ia), position.getZ(ia), 1).applyMatrix4(clip)
     // Allow for upper-body motion outside the rest-pose silhouette.
     const margin = focal * (position.getY(ia) > 1.2 ? .16 : .06)
@@ -159,31 +155,7 @@ function score({ mesh, levels, sample }, camera, projection, frustum, size) {
   }
 }
 
-async function openCache() {
-  try {
-    return await globalThis.caches?.open('west-lake-resources')
-  } catch (error) {
-    if (error.name !== 'SecurityError' && error.name !== 'InvalidStateError') throw error
-    console.warn('Persistent storage unavailable; using the HTTP cache for visitor tiles.')
-  }
-}
-
-async function readTile(hash, cache, signal) {
-  const url = `/visitors/${hash}.png`
-  const hit = await cache?.match(url, { ignoreVary: true })
-  signal.throwIfAborted()
-  const response = hit || await fetch(url, { signal, headers: cache ? { 'X-Lake-Asset': '1' } : {} })
-  if (!response.ok) throw new Error(`${url}: ${response.status}`)
-  const data = await response.blob()
-  signal.throwIfAborted()
-  if (!hit && cache) await cache.put(url, new Response(data)).catch(error => {
-    console.warn('Could not retain visitor tile:', error.message)
-  })
-  signal.throwIfAborted()
-  return createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-}
-
-export function visitorTiles(model, renderer, handheld = false) {
+export function visitorTiles(model, renderer, settings) {
   const atlas = { value: null }
   const pages = new Map(), surfaces = new Map(), restore = new Map(), scans = []
   model.traverse(mesh => {
@@ -208,17 +180,18 @@ export function visitorTiles(model, renderer, handheld = false) {
     }
     const { levels, table } = surfaces.get(name)
     if (!restore.has(material)) restore.set(material, patch(material, atlas, table, levels.length))
-    scans.push({ mesh, levels, sample: handheld ? sampleTriangles(mesh.geometry) : null })
+    scans.push({ mesh, levels, sample: sampleTriangles(mesh.geometry) })
   })
 
-  const small = globalThis.matchMedia?.('(pointer: coarse)').matches || globalThis.navigator?.deviceMemory <= 4
-  const limit = small ? 40 : 96
+  // A physical page occupies just over 1 MiB; allocate once on first use.
+  const capacities = [28, 40, 72, 96]
+  let limit = capacities[settings.tier]
   const resident = new Set(), free = [], pending = new Map(), ready = new Map()
   const size = new Vector2(), projection = new Matrix4(), frustum = new Frustum()
   const source = new Texture(), destination = new Vector3()
-  let cache, disposed = false, wanted = new Set(), next = 0, last = 0
+  let disposed = false, wanted = new Set(), next = 0, last = 0
 
-  function select(camera) {
+  function select(camera, now) {
     camera.updateWorldMatrix(true, false)
     renderer.getDrawingBufferSize(size)
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -227,7 +200,7 @@ export function visitorTiles(model, renderer, handheld = false) {
     for (const scan of scans) score(scan, camera, projection, frustum, size)
     const ranked = []
     for (const tile of pages.values()) {
-      if (!tile.weight || tile.failed) continue
+      if (!tile.weight || tile.retryAt > now) continue
       if (resident.has(tile)) tile.weight *= 1.25
       ranked.push(tile)
     }
@@ -239,13 +212,17 @@ export function visitorTiles(model, renderer, handheld = false) {
     const controller = new AbortController()
     pending.set(tile, controller)
     try {
-      cache ??= openCache()
-      const bitmap = await readTile(tile.hash, await cache, controller.signal)
+      const data = await readResource(`/visitors/${tile.hash}.png`, undefined, controller.signal, { retries: 2, stats:settings.stats })
+      const bitmap = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
       if (controller.signal.aborted) bitmap.close()
-      else ready.set(tile, bitmap)
+      else {
+        tile.failures = 0
+        ready.set(tile, bitmap)
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
-        tile.failed = true
+        tile.failures = Math.min(5, (tile.failures || 0) + 1)
+        tile.retryAt = performance.now() + 2000 * 2 ** tile.failures
         console.warn('Using coarse visitor texture:', error.message)
       }
     } finally {
@@ -291,15 +268,19 @@ export function visitorTiles(model, renderer, handheld = false) {
     }
     const now = performance.now()
     if (now >= next) {
-      wanted = select(camera)
-      next = now + 150
+      if (limit !== capacities[settings.tier]) {
+        limit = capacities[settings.tier]
+        resetAtlas()
+      }
+      wanted = select(camera, now)
+      next = now + (settings.moving ? 150 : 320)
       discardObsolete()
     }
     // Bound both network concurrency and the number of live decoded pages.
     // Upload at most one per frame, even when all requests hit disk cache.
     for (const tile of wanted) {
-      if (pending.size + ready.size >= 3) break
-      if (!tile.failed && !resident.has(tile) && !pending.has(tile) && !ready.has(tile)) request(tile)
+      if (pending.size + ready.size >= (settings.moving ? 2 : 3)) break
+      if (!(tile.retryAt > now) && !resident.has(tile) && !pending.has(tile) && !ready.has(tile)) request(tile)
     }
     if (ready.size && resident.size < limit) upload(...ready.entries().next().value)
     const step = Math.min(.25, (now-last)/200)
@@ -347,5 +328,9 @@ export function visitorTiles(model, renderer, handheld = false) {
     for (const { table } of surfaces.values()) table.dispose()
     atlas.value?.dispose()
   }
-  return { update, dispose }
+  return { update, dispose, get pending(){
+    if(pending.size||ready.size)return true
+    for(const tile of resident)if(tile.fade<1||!wanted.has(tile))return true
+    return false
+  }}
 }
