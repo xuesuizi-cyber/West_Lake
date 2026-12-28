@@ -174,7 +174,8 @@ export async function loadView(id,canvas,signal,onframe,onroam,report,options){
   function captureStats(){
     Object.assign(stats,{gpuMs:clock?.ms,calls:render.info.render.calls,triangles:render.info.render.triangles,
       textures:render.info.memory.textures,width:canvas.width,height:canvas.height,tier:settings.tier,
-      targetBytes:lens.stats.targetBytes,textureMiB:settings.textureMiB,geometry:geometry.stats,detail:details.stats})
+      targetBytes:lens.stats.targetBytes,textureMiB:settings.textureMiB,geometry:geometry.stats,
+      woodland:landscape.forest.stats,detail:details.stats})
   }
   function animate(now){
     if(disposed||signal.aborted)return
@@ -247,7 +248,7 @@ export async function loadView(id,canvas,signal,onframe,onroam,report,options){
     normalMist=scene.fog.density;springHaze=scene.fog.color.clone()
     visitors=view.visitors?visitorTiles(model.scene,render,settings):null
     details=refinement(render,model,resources,signal,settings,photo,view)
-    geometry=geometryLod(model,render,signal,(url,size,signal)=>readResource(url,size,signal,{stats}))
+    geometry=geometryLod(model,render,signal,(url,size,signal)=>readResource(url,size,signal,{stats}),landscape.forest)
     cull=visibility(model.scene,landscape.shadow)
     releaseAfterUpload(model.scene)
     // The parser's promises otherwise retain every decoded bufferView even

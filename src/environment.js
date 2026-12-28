@@ -8,6 +8,7 @@ import { applyCavity } from './cavity.js'
 import { dress } from './textiles.js'
 import { groundLight } from './groundLight.js'
 import { expressions } from './expressions.js'
+import { woodland } from './woodland.js'
 
 // Zenith, humid horizon, sun halo, key, fill, shallow scattering, key lux, fog.
 const palette={
@@ -241,6 +242,7 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,setting
   applyCavity(model)
   const penumbra=groundLight(model,id,sun,water.surface)
   const movers=prepare(model,night)
+  const forest=woodland(scene,model,id,clock,settings)
   const shadowMotion=[]
   wildlife(model,movers,shadowMotion)
   const perform=gestures(model,id,view.visitors,fields)
@@ -338,12 +340,13 @@ export function environment(id,scene,model,sun,view,photo,ripples,fields,setting
     renderer.shadowMap.needsUpdate=true
   }
   return {
-    shadow:key.shadow,
+    shadow:key.shadow,forest,
     get targetBytes(){return water.targetBytes+8*key.shadow.mapSize.x*key.shadow.mapSize.y},
     get reflections(){return water.reflections},
     advance(time,dt,camera,progress,preset){
       filming=!preset
       clock.value=time
+      forest.update(camera)
       for(const adjust of movers)adjust(time)
       perform(time,progress)
       emote(time,progress,preset)

@@ -281,6 +281,10 @@ function showStats(){
     `Draws ${s.calls||0}   Triangles ${s.triangles||0}`,`Textures ${s.textures||0}   Mip budget ${s.textureMiB||0} MiB`,
     `Targets ≈ ${mb(s.targetBytes)} MiB`)
   if(geo)rows.push(`LOD ${geo.resident}/${geo.pages}   ${mb(geo.bytes)} MiB   Pending ${geo.queued}`)
+  if(s.woodland){
+    const {crowns,sprays,trees,floor}=s.woodland
+    rows.push(tr(`Crowns ${crowns} · Fine ${sprays} · Trees ${trees} · Floor ${floor}`,`树冠 ${crowns} · 细枝 ${sprays} · 补植 ${trees} · 地被 ${floor}`))
+  }
   if(s.detail)rows.push(`Mip +${mb(s.detail.bytes)} MiB   KTX2 ${s.detail.compressed}   Sky ${s.detail.skyWidth}px`)
   const bytes=s.initialBytes??s.networkBytes
   if(bytes)rows.push(`Initial load ${(bytes/1048576/Math.max(.001,(s.downloadMs??(performance.now()-started))/1000)).toFixed(1)} MiB/s`)

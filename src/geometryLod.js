@@ -7,7 +7,7 @@ function retire(){this.array=null}
 
 // Base attributes stay registered with WebGL for the lifetime of the scene.
 // In particular, restoring a base never re-uploads its retired CPU arrays.
-export function geometryLod(model,renderer,signal,readResource){
+export function geometryLod(model,renderer,signal,readResource,forest){
   const {streams,ranges,pages}=model.parser.json.asset.extras.lod
   const groups=new Map(),cache=new Map(),queue=[]
   const stats={pages:0,resident:0,bytes:0,queued:0,loaded:0,evicted:0,failed:0}
@@ -78,7 +78,11 @@ export function geometryLod(model,renderer,signal,readResource){
     }
   }
   function swap(group,geometry){
-    for(const {mesh,base} of group.items){mesh.geometry=geometry??base;if(mesh.castShadow)renderer.shadowMap.needsUpdate=true}
+    for(const {mesh,base} of group.items){
+      mesh.geometry=geometry??base
+      if(!disposed)forest.swap(mesh,geometry)
+      if(mesh.castShadow)renderer.shadowMap.needsUpdate=true
+    }
     group.high=geometry
   }
   function evict(group){
